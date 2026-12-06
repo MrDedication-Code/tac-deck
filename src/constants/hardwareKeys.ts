@@ -47,6 +47,10 @@ export const HARDWARE_KEYS: HardwareKeyMeta[] = [
   { id: 'NUM_5', label: 'Num 5 (TWS Target)', token: 'Num 5' },
 ];
 
+export const HARDWARE_KEYS_BY_ID: Record<string, HardwareKeyMeta> = Object.fromEntries(
+  HARDWARE_KEYS.map((k) => [k.id, k])
+);
+
 export interface NationInfo {
   id: NationId;
   code: string;

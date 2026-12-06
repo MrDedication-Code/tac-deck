@@ -7,11 +7,13 @@ import { resolveWeaponForRig } from '../constants/rigPresets';
 import { parseWarThunderControlsBlk } from '../utils/controlsBlkParser';
 import type { AircraftRaw, Weapon } from '../types/tacDeck';
 import {
+  applyUserAircraftOverrides,
   buildAircraftProfiles,
   defaultUserProfile,
   filterAircraftList,
   getEffectiveWeaponBinds,
   matchTelemetryAircraftId,
+  sanitizeUserOverrides,
   type GeneratedLoadoutEntry,
 } from '../utils/tacDeckData';
 
@@ -173,5 +175,43 @@ describe('TAC-DECK Full Nuclear Escalation (BR >= 8.7) & Polish Verification', (
       search: 'gripen',
     });
     expect(favOnly.map((a) => a.id)).toEqual(['saab_jas39c_south_africa']);
+  });
+
+  it('sanitizes lightweight user_overrides without persisting full 406-jet catalog', () => {
+    const dirtyInput = {
+      ...defaultUserProfile(),
+      favorites: ['harrier_gr7'],
+      rigPreset: '5btn_tkl' as const,
+      // Simulate someone accidentally trying to attach the full catalog
+      allAircraft: profiles,
+      extraBulk: new Array(100).fill('heavy'),
+    } as unknown as Record<string, unknown>;
+
+    const cleaned = sanitizeUserOverrides(dirtyInput as Partial<ReturnType<typeof defaultUserProfile>>);
+    expect(cleaned.favorites).toEqual(['harrier_gr7']);
+    expect(cleaned.rigPreset).toBe('5btn_tkl');
+    expect('allAircraft' in cleaned).toBe(false);
+    expect('extraBulk' in cleaned).toBe(false);
+
+    // applyUserAircraftOverrides preserves untouched object identities and handles custom edits/deletions
+    const sameRef = applyUserAircraftOverrides(profiles, {
+      deletedAircraftIds: [],
+      customAircrafts: {},
+      extraAircrafts: [],
+    });
+    expect(sameRef).toBe(profiles);
+
+    const harrierCustom = { ...profiles.find((p) => p.id === 'harrier_gr7')!, isCustom: true };
+    const patched = applyUserAircraftOverrides(profiles, {
+      deletedAircraftIds: ['ef_2000_fgr4'],
+      customAircrafts: { harrier_gr7: harrierCustom },
+      extraAircrafts: [],
+    });
+    expect(patched.some((p) => p.id === 'ef_2000_fgr4')).toBe(false);
+    expect(patched.find((p) => p.id === 'harrier_gr7')?.isCustom).toBe(true);
+    // Untouched entries preserve reference equality
+    expect(patched.find((p) => p.id === 'saab_jas39c_south_africa')).toBe(
+      profiles.find((p) => p.id === 'saab_jas39c_south_africa')
+    );
   });
 });

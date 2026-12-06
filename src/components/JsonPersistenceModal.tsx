@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { UserProfile } from '../types/tacDeck';
+import { sanitizeUserOverrides } from '../utils/tacDeckData';
 
 interface JsonPersistenceModalProps {
   open: boolean;
@@ -25,7 +26,7 @@ export const JsonPersistenceModal: React.FC<JsonPersistenceModalProps> = ({
 
   React.useEffect(() => {
     if (open) {
-      setText(JSON.stringify(userProfile, null, 2));
+      setText(JSON.stringify(sanitizeUserOverrides(userProfile), null, 2));
       setResetArmed(false);
     }
   }, [open, userProfile]);
@@ -37,10 +38,10 @@ export const JsonPersistenceModal: React.FC<JsonPersistenceModalProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'tac-deck-profile.json';
+    a.download = 'tac-deck-user-overrides.json';
     a.click();
     URL.revokeObjectURL(url);
-    onNotify('Exported tac-deck-profile.json');
+    onNotify('Exported tac-deck-user-overrides.json');
   };
 
   const handleImport = () => {

@@ -23,7 +23,66 @@ interface HangarBrowserBarProps {
   onChangeSearch: (q: string) => void;
 }
 
-export const HangarBrowserBar: React.FC<HangarBrowserBarProps> = ({
+interface AircraftGridCardProps {
+  ac: AircraftProfile;
+  active: boolean;
+  isFav: boolean;
+  onPick: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
+}
+
+const AircraftGridCard = React.memo<AircraftGridCardProps>(
+  ({ ac, active, isFav, onPick, onToggleFavorite }) => {
+    return (
+      <div
+        style={{ contentVisibility: 'auto', containIntrinsicSize: '0 54px' }}
+        className={`flex items-center justify-between gap-1.5 p-2 rounded-lg border transition ${
+          active
+            ? 'hud-glow-cyan'
+            : 'bg-slatebg/80 border-borderhud hover:border-slate-500 text-slate-200'
+        }`}
+      >
+        <button onClick={() => onPick(ac.id)} className="flex-1 text-left min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-mono px-1 rounded bg-panel2 border border-borderhud text-slate-300 shrink-0">
+              {ac.nationCode}
+            </span>
+            <span className="text-xs font-mono font-bold truncate">{ac.name}</span>
+          </div>
+          <div className="flex items-center gap-1.5 mt-1 text-[9px] font-mono text-slate-400">
+            <span className="text-amberHud">BR {ac.br.toFixed(1)}</span>
+            {ac.sensors.hasRadar ? (
+              <span className="text-cyanHud">RDR</span>
+            ) : (
+              <span className="text-amberHud/80">NO-RDR</span>
+            )}
+            {ac.sensors.hasTGP && <span>TGP</span>}
+            {ac.sensors.hasHMD && <span>HMD</span>}
+            {ac.sensors.hasMAW && <span>MAW</span>}
+            {ac.sensors.hasCM === false && (
+              <span className="text-crimsonHud font-bold">NO-CM</span>
+            )}
+          </div>
+        </button>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleFavorite(ac.id);
+          }}
+          className={`px-1 py-0.5 text-xs shrink-0 ${
+            isFav ? 'text-amberHud' : 'text-slate-600 hover:text-amberHud'
+          }`}
+          title="Toggle Favorite"
+        >
+          ★
+        </button>
+      </div>
+    );
+  }
+);
+AircraftGridCard.displayName = 'AircraftGridCard';
+
+export const HangarBrowserBar: React.FC<HangarBrowserBarProps> = React.memo(({
   allAircraft,
   filteredAircraft,
   currentAircraft,
@@ -59,6 +118,7 @@ export const HangarBrowserBar: React.FC<HangarBrowserBarProps> = ({
   );
 
   const groupedByRank = useMemo(() => {
+    if (!drawerOpen) return [];
     const groups: Array<{ rank: number; label: string; items: AircraftProfile[] }> = [
       { rank: 9, label: 'RANK IX // TOP-TIER', items: [] },
       { rank: 8, label: 'RANK VIII // MODERN', items: [] },
@@ -76,7 +136,15 @@ export const HangarBrowserBar: React.FC<HangarBrowserBarProps> = ({
       groups.push({ rank: 0, label: 'CUSTOM / OTHER', items: other });
     }
     return groups.filter((g) => g.items.length > 0);
-  }, [filteredAircraft]);
+  }, [drawerOpen, filteredAircraft]);
+
+  const handlePickAircraft = React.useCallback(
+    (id: string) => {
+      onSelectAircraft(id);
+      setDrawerOpen(false);
+    },
+    [onSelectAircraft]
+  );
 
   return (
     <section className="hud-panel rounded-xl p-2.5 sm:p-3 space-y-2.5">
@@ -299,63 +367,16 @@ export const HangarBrowserBar: React.FC<HangarBrowserBarProps> = ({
                     <span>{group.items.length} JETS</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5">
-                    {group.items.map((ac) => {
-                      const active = ac.id === currentAircraft.id;
-                      const isFav = favoritesSet.has(ac.id);
-                      return (
-                        <div
-                          key={ac.id}
-                          className={`flex items-center justify-between gap-1.5 p-2 rounded-lg border transition ${
-                            active
-                              ? 'hud-glow-cyan'
-                              : 'bg-slatebg/80 border-borderhud hover:border-slate-500 text-slate-200'
-                          }`}
-                        >
-                          <button
-                            onClick={() => {
-                              onSelectAircraft(ac.id);
-                              setDrawerOpen(false);
-                            }}
-                            className="flex-1 text-left min-w-0"
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[10px] font-mono px-1 rounded bg-panel2 border border-borderhud text-slate-300 shrink-0">
-                                {ac.nationCode}
-                              </span>
-                              <span className="text-xs font-mono font-bold truncate">
-                                {ac.name}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 mt-1 text-[9px] font-mono text-slate-400">
-                              <span className="text-amberHud">BR {ac.br.toFixed(1)}</span>
-                              {ac.sensors.hasRadar ? (
-                                <span className="text-cyanHud">RDR</span>
-                              ) : (
-                                <span className="text-amberHud/80">NO-RDR</span>
-                              )}
-                              {ac.sensors.hasTGP && <span>TGP</span>}
-                              {ac.sensors.hasHMD && <span>HMD</span>}
-                              {ac.sensors.hasMAW && <span>MAW</span>}
-                              {ac.sensors.hasCM === false && (
-                                <span className="text-crimsonHud font-bold">NO-CM</span>
-                              )}
-                            </div>
-                          </button>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onToggleFavorite(ac.id);
-                            }}
-                            className={`px-1 py-0.5 text-xs shrink-0 ${
-                              isFav ? 'text-amberHud' : 'text-slate-600 hover:text-amberHud'
-                            }`}
-                            title="Toggle Favorite"
-                          >
-                            ★
-                          </button>
-                        </div>
-                      );
-                    })}
+                    {group.items.map((ac) => (
+                      <AircraftGridCard
+                        key={ac.id}
+                        ac={ac}
+                        active={ac.id === currentAircraft.id}
+                        isFav={favoritesSet.has(ac.id)}
+                        onPick={handlePickAircraft}
+                        onToggleFavorite={onToggleFavorite}
+                      />
+                    ))}
                   </div>
                 </div>
               ))
@@ -365,4 +386,5 @@ export const HangarBrowserBar: React.FC<HangarBrowserBarProps> = ({
       )}
     </section>
   );
-};
+});
+HangarBrowserBar.displayName = 'HangarBrowserBar';

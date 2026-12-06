@@ -63,7 +63,7 @@ const FlightStripPill: React.FC<{ telemetry: TelemetryState }> = ({ telemetry })
   );
 };
 
-export const TopCommandBar: React.FC<TopCommandBarProps> = ({
+export const TopCommandBar: React.FC<TopCommandBarProps> = React.memo(({
   overlayMode,
   overlayPreset,
   onChangeOverlayPreset,
@@ -95,6 +95,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
   const [mockSearch, setMockSearch] = useState('');
 
   const mockCandidates = useMemo(() => {
+    if (!mockOpen) return [];
     const q = mockSearch.trim().toLowerCase();
     const list = q
       ? allAircraft.filter((a) =>
@@ -104,7 +105,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
     const favs = list.filter((a) => favoritesSet.has(a.id));
     const rest = list.filter((a) => !favoritesSet.has(a.id));
     return [...favs, ...rest].slice(0, 40);
-  }, [allAircraft, favoritesSet, mockSearch]);
+  }, [mockOpen, allAircraft, favoritesSet, mockSearch]);
 
   if (overlayMode) {
     const loadouts = currentAircraft?.loadouts ?? [];
@@ -471,4 +472,5 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
       </div>
     </header>
   );
-};
+});
+TopCommandBar.displayName = 'TopCommandBar';

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TopCommandBar } from './components/TopCommandBar';
 import { HangarBrowserBar } from './components/HangarBrowserBar';
 import { FirstLaunchBanner } from './components/FirstLaunchBanner';
@@ -12,6 +12,7 @@ import { RigAndControlsModal } from './components/RigAndControlsModal';
 import { useTacDeckStore } from './hooks/useTacDeckStore';
 import { getKeyToken } from './constants/rigPresets';
 import { getEffectiveWeaponBinds } from './utils/tacDeckData';
+import type { OverlayCorner, OverlayPreset } from './types/tacDeck';
 
 export function App() {
   const store = useTacDeckStore();
@@ -25,67 +26,67 @@ export function App() {
 
   const modalOpen = editorOpen || shortcutsOpen || jsonOpen || rigOpen;
 
-  // In-window keyboard flicking hotkeys
+  const storeRef = useRef(store);
+  storeRef.current = store;
+
+  // In-window keyboard flicking hotkeys (attached once per modalOpen transition)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = document.activeElement?.tagName ?? '';
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || modalOpen) return;
 
-      const list = store.userProfile.favorites.length
-        ? store.allAircraft.filter((a) => store.favoritesSet.has(a.id))
-        : store.filteredAircraft.length
-          ? store.filteredAircraft
-          : store.allAircraft;
-      const ac = store.currentAircraft;
-      const lo = store.currentLoadout;
+      const s = storeRef.current;
+      const list = s.userProfile.favorites.length
+        ? s.allAircraft.filter((a) => s.favoritesSet.has(a.id))
+        : s.filteredAircraft.length
+          ? s.filteredAircraft
+          : s.allAircraft;
+      const ac = s.currentAircraft;
+      const lo = s.currentLoadout;
 
       if (e.key === '[' || e.key === ']') {
         if (!list.length || !ac) return;
         const dir = e.key === ']' ? 1 : -1;
         const curIdx = Math.max(0, list.findIndex((a) => a.id === ac.id));
         const nextAc = list[(curIdx + dir + list.length) % list.length];
-        store.selectAircraft(nextAc.id);
+        s.selectAircraft(nextAc.id);
       } else if (e.key.toLowerCase() === 'a' && !e.ctrlKey && !e.metaKey) {
-        store.setViewMode((m) => (m === 'loadouts' ? 'armory' : 'loadouts'));
+        s.setViewMode((m) => (m === 'loadouts' ? 'armory' : 'loadouts'));
       } else if (e.key.toLowerCase() === 'o' && !e.ctrlKey && !e.metaKey) {
-        void store.toggleOverlayMode();
+        void s.toggleOverlayMode();
       } else if (
-        (store.viewMode === 'loadouts' || store.overlayState.overlayMode) &&
+        (s.viewMode === 'loadouts' || s.overlayState.overlayMode) &&
         e.key >= '1' &&
         e.key <= '9'
       ) {
         const idx = parseInt(e.key, 10) - 1;
         if (ac && idx < ac.loadouts.length) {
-          store.setLoadoutIdx(idx);
+          s.setLoadoutIdx(idx);
         }
       } else if (
-        (store.viewMode === 'loadouts' || store.overlayState.overlayMode) &&
+        (s.viewMode === 'loadouts' || s.overlayState.overlayMode) &&
         (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
       ) {
         if (!ac?.loadouts.length) return;
         const dir = e.key === 'ArrowRight' ? 1 : -1;
-        store.setLoadoutIdx((store.loadoutIdx + dir + ac.loadouts.length) % ac.loadouts.length);
+        s.setLoadoutIdx((s.loadoutIdx + dir + ac.loadouts.length) % ac.loadouts.length);
       } else if (
         ['q', 'e', 'arrowup', 'arrowdown'].includes(e.key.toLowerCase()) &&
         !e.ctrlKey &&
         !e.metaKey
       ) {
         const dir = e.key.toLowerCase() === 'e' || e.key === 'ArrowDown' ? 1 : -1;
-        if (
-          (store.viewMode === 'loadouts' || store.overlayState.overlayMode) &&
-          lo &&
-          lo.weapons.length > 1
-        ) {
+        if ((s.viewMode === 'loadouts' || s.overlayState.overlayMode) && lo && lo.weapons.length > 1) {
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault();
-          store.setWeaponIdx((i) => (i + dir + lo.weapons.length) % lo.weapons.length);
+          s.setWeaponIdx((i) => (i + dir + lo.weapons.length) % lo.weapons.length);
         } else if (
-          store.viewMode === 'armory' &&
-          !store.overlayState.overlayMode &&
-          store.filteredArmory.length > 1
+          s.viewMode === 'armory' &&
+          !s.overlayState.overlayMode &&
+          s.filteredArmory.length > 1
         ) {
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault();
-          store.setArmoryWeaponIdx(
-            (i) => (i + dir + store.filteredArmory.length) % store.filteredArmory.length
+          s.setArmoryWeaponIdx(
+            (i) => (i + dir + s.filteredArmory.length) % s.filteredArmory.length
           );
         }
       }
@@ -93,21 +94,67 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modalOpen, store]);
+  }, [modalOpen]);
+
+  const handleChangeOverlayPreset = useCallback((p: OverlayPreset) => {
+    void storeRef.current.changeOverlayPreset(p);
+  }, []);
+  const handleSnapCorner = useCallback((c: OverlayCorner) => {
+    void storeRef.current.snapOverlay(c);
+  }, []);
+  const handleToggleOverlay = useCallback(() => {
+    void storeRef.current.toggleOverlayMode();
+  }, []);
+  const handleToggleClickThrough = useCallback(() => {
+    void storeRef.current.toggleClickThrough();
+  }, []);
+  const handleToggleManualOverride = useCallback(() => {
+    void storeRef.current.toggleManualOverride();
+  }, []);
+  const handleSetMockSpawn = useCallback(
+    (enabled: boolean, id: string | null, bingo?: boolean) => {
+      void storeRef.current.setMockSpawn(enabled, id, bingo);
+    },
+    []
+  );
+  const handleSelectLoadoutFromBar = useCallback((idx: number) => {
+    const s = storeRef.current;
+    if (!s.overlayState.overlayMode) s.setViewMode('loadouts');
+    s.setLoadoutIdx(idx);
+  }, []);
+  const handleCycleWeapon = useCallback((dir: -1 | 1) => {
+    const s = storeRef.current;
+    const len = s.currentLoadout?.weapons.length ?? 0;
+    if (len > 1) s.setWeaponIdx((i) => (i + dir + len) % len);
+  }, []);
+  const handleSelectArmoryCategory = useCallback((cat: string) => {
+    storeRef.current.setArmoryCategory(cat);
+    storeRef.current.setArmoryWeaponIdx(0);
+  }, []);
+
+  const openRigModal = useCallback(() => setRigOpen(true), []);
+  const closeRigModal = useCallback(() => setRigOpen(false), []);
+  const openEditorModal = useCallback(() => setEditorOpen(true), []);
+  const closeEditorModal = useCallback(() => setEditorOpen(false), []);
+  const openShortcutsModal = useCallback(() => setShortcutsOpen(true), []);
+  const closeShortcutsModal = useCallback(() => setShortcutsOpen(false), []);
+  const openJsonModal = useCallback(() => setJsonOpen(true), []);
+  const closeJsonModal = useCallback(() => setJsonOpen(false), []);
 
   const ac = store.currentAircraft;
-  if (!ac) return null;
-
   const overlayMode = store.overlayState.overlayMode;
   const overlayPreset =
     store.overlayState.overlayPreset ?? store.userProfile.overlayPreset ?? 'mini-hud';
   const isSlimOverlay = overlayMode && overlayPreset === 'slim-strip';
   const isMiniOverlay = overlayMode && overlayPreset === 'mini-hud';
 
-  const slimBinds = getEffectiveWeaponBinds(
-    store.activeWeapon?.binds,
-    ac.hasRadar !== false && ac.sensors?.hasRadar !== false
-  );
+  const hasRadar = ac ? ac.hasRadar !== false && ac.sensors?.hasRadar !== false : true;
+  const slimBinds = useMemo(() => {
+    if (!isSlimOverlay) return [];
+    return getEffectiveWeaponBinds(store.activeWeapon?.binds, hasRadar);
+  }, [isSlimOverlay, store.activeWeapon?.binds, hasRadar]);
+
+  if (!ac) return null;
 
   return (
     <div
@@ -138,34 +185,28 @@ export function App() {
       <TopCommandBar
         overlayMode={overlayMode}
         overlayPreset={overlayPreset}
-        onChangeOverlayPreset={(p) => void store.changeOverlayPreset(p)}
-        onSnapCorner={(c) => void store.snapOverlay(c)}
+        onChangeOverlayPreset={handleChangeOverlayPreset}
+        onSnapCorner={handleSnapCorner}
         clickThrough={store.overlayState.clickThrough}
         viewMode={store.viewMode}
         onChangeViewMode={store.setViewMode}
-        onToggleOverlay={() => void store.toggleOverlayMode()}
-        onToggleClickThrough={() => void store.toggleClickThrough()}
-        onOpenRigSettings={() => setRigOpen(true)}
-        onOpenEditor={() => setEditorOpen(true)}
-        onOpenShortcuts={() => setShortcutsOpen(true)}
-        onOpenJson={() => setJsonOpen(true)}
+        onToggleOverlay={handleToggleOverlay}
+        onToggleClickThrough={handleToggleClickThrough}
+        onOpenRigSettings={openRigModal}
+        onOpenEditor={openEditorModal}
+        onOpenShortcuts={openShortcutsModal}
+        onOpenJson={openJsonModal}
         telemetry={store.telemetry}
         showFlightStrip={store.userProfile.showFlightStrip}
-        onToggleManualOverride={() => void store.toggleManualOverride()}
+        onToggleManualOverride={handleToggleManualOverride}
         allAircraft={store.allAircraft}
         favoritesSet={store.favoritesSet}
         currentAircraft={ac}
-        onSetMockSpawn={(enabled, id, bingo) => void store.setMockSpawn(enabled, id, bingo)}
+        onSetMockSpawn={handleSetMockSpawn}
         loadoutIdx={store.loadoutIdx}
-        onSelectLoadout={(idx) => {
-          if (!overlayMode) store.setViewMode('loadouts');
-          store.setLoadoutIdx(idx);
-        }}
+        onSelectLoadout={handleSelectLoadoutFromBar}
         weaponIdx={store.weaponIdx}
-        onCycleWeapon={(dir) => {
-          const len = store.currentLoadout?.weapons.length ?? 0;
-          if (len > 1) store.setWeaponIdx((i) => (i + dir + len) % len);
-        }}
+        onCycleWeapon={handleCycleWeapon}
         overlayOpacity={store.userProfile.overlayOpacity ?? 0.88}
         onChangeOverlayOpacity={store.setOverlayOpacity}
       />
@@ -262,7 +303,7 @@ export function App() {
               roleFilter={store.roleFilter}
               onChangeRole={store.setRoleFilter}
               favoritesOnly={store.favoritesOnly}
-              onToggleFavoritesOnly={() => store.setFavoritesOnly((v) => !v)}
+              onToggleFavoritesOnly={store.toggleFavoritesOnly}
               favoritesSet={store.favoritesSet}
               onToggleFavorite={store.toggleFavorite}
               searchQuery={store.searchQuery}
@@ -314,10 +355,7 @@ export function App() {
             <ArmoryPanel
               aircraft={ac}
               armoryCategory={store.armoryCategory}
-              onSelectCategory={(cat) => {
-                store.setArmoryCategory(cat);
-                store.setArmoryWeaponIdx(0);
-              }}
+              onSelectCategory={handleSelectArmoryCategory}
               filteredArmory={store.filteredArmory}
               armoryWeaponIdx={store.armoryWeaponIdx}
               onSelectWeapon={store.setArmoryWeaponIdx}
@@ -405,52 +443,60 @@ export function App() {
               </span>
             </div>
             <div className="hidden sm:block text-slate-500">
-              {store.profilePath ? 'LOCAL DISK JSON AUTO-SAVE' : 'LOCALSTORAGE AUTO-SAVE ACTIVE'}
+              {store.profilePath ? 'LOCAL OVERRIDES AUTO-SAVE (500ms)' : 'LOCALSTORAGE AUTO-SAVE ACTIVE'}
             </div>
           </div>
         </footer>
       )}
 
-      {/* Modals */}
-      <RigAndControlsModal
-        open={rigOpen}
-        onClose={() => setRigOpen(false)}
-        rigPreset={store.userProfile.rigPreset}
-        slotOverrides={store.userProfile.slotOverrides}
-        telemetryHost={store.userProfile.telemetryHost}
-        autoOverlayOnSpawn={store.userProfile.autoOverlayOnSpawn}
-        showFlightStrip={store.userProfile.showFlightStrip}
-        audioCuesEnabled={store.userProfile.audioCuesEnabled}
-        onSave={store.updateRigAndTelemetrySettings}
-        onNotify={store.pushToast}
-      />
+      {/* Modals (mounted only when open) */}
+      {rigOpen && (
+        <RigAndControlsModal
+          open={rigOpen}
+          onClose={closeRigModal}
+          rigPreset={store.userProfile.rigPreset}
+          slotOverrides={store.userProfile.slotOverrides}
+          telemetryHost={store.userProfile.telemetryHost}
+          autoOverlayOnSpawn={store.userProfile.autoOverlayOnSpawn}
+          showFlightStrip={store.userProfile.showFlightStrip}
+          audioCuesEnabled={store.userProfile.audioCuesEnabled}
+          onSave={store.updateRigAndTelemetrySettings}
+          onNotify={store.pushToast}
+        />
+      )}
 
-      <TemplateEditorModal
-        open={editorOpen}
-        onClose={() => setEditorOpen(false)}
-        allAircraft={store.allAircraft}
-        initialAircraftId={ac.id}
-        onSaveAircraft={store.saveCustomAircraft}
-        onDeleteAircraft={store.deleteAircraftProfile}
-        onNotify={store.pushToast}
-      />
+      {editorOpen && (
+        <TemplateEditorModal
+          open={editorOpen}
+          onClose={closeEditorModal}
+          allAircraft={store.allAircraft}
+          initialAircraftId={ac.id}
+          onSaveAircraft={store.saveCustomAircraft}
+          onDeleteAircraft={store.deleteAircraftProfile}
+          onNotify={store.pushToast}
+        />
+      )}
 
-      <ShortcutsModal
-        open={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-        shortcuts={store.userProfile.shortcuts}
-        onSaveShortcuts={store.updateShortcuts}
-      />
+      {shortcutsOpen && (
+        <ShortcutsModal
+          open={shortcutsOpen}
+          onClose={closeShortcutsModal}
+          shortcuts={store.userProfile.shortcuts}
+          onSaveShortcuts={store.updateShortcuts}
+        />
+      )}
 
-      <JsonPersistenceModal
-        open={jsonOpen}
-        onClose={() => setJsonOpen(false)}
-        userProfile={store.userProfile}
-        profilePath={store.profilePath}
-        onImportJson={store.importProfileJson}
-        onResetDefaults={store.resetProfileToDefaults}
-        onNotify={store.pushToast}
-      />
+      {jsonOpen && (
+        <JsonPersistenceModal
+          open={jsonOpen}
+          onClose={closeJsonModal}
+          userProfile={store.userProfile}
+          profilePath={store.profilePath}
+          onImportJson={store.importProfileJson}
+          onResetDefaults={store.resetProfileToDefaults}
+          onNotify={store.pushToast}
+        />
+      )}
     </div>
   );
 }

@@ -37,6 +37,8 @@ impl Default for OverlayWindowState {
 }
 
 pub type SharedOverlayState = Mutex<OverlayWindowState>;
+pub type ShortcutLock = tokio::sync::Mutex<()>;
+pub type DiskIoLock = tokio::sync::Mutex<()>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -121,7 +123,9 @@ fn compute_corner_physical_pos(
 }
 
 #[tauri::command]
-pub fn get_overlay_state(state: State<'_, SharedOverlayState>) -> Result<OverlayWindowState, String> {
+pub async fn get_overlay_state(
+    state: State<'_, SharedOverlayState>,
+) -> Result<OverlayWindowState, String> {
     let guard = state.lock().map_err(|e| e.to_string())?;
     Ok(guard.clone())
 }
@@ -136,63 +140,97 @@ pub fn apply_overlay_mode_internal(
 ) -> Result<OverlayWindowState, String> {
     use tauri::{LogicalSize, PhysicalPosition};
 
-    let mut guard = state.lock().map_err(|e| e.to_string())?;
-    if let Some(p) = preset {
-        if p == "slim-strip" || p == "mini-hud" {
-            guard.overlay_preset = p;
-        }
-    }
+    // Read Win32/Cocoa window metrics BEFORE acquiring overlay_state lock to avoid AB-BA WndProc deadlocks.
+    let measured_hangar_size = if let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) {
+        let logical = size.to_logical::<f64>(scale);
+        Some((logical.width, logical.height))
+    } else {
+        None
+    };
+    let measured_outer_pos = window.outer_position().ok().map(|p| (p.x, p.y));
 
-    let was_overlay = guard.overlay_mode;
+    let (
+        was_overlay,
+        active_preset,
+        target_click_through,
+        hangar_size,
+        hangar_pos,
+        mut target_overlay_pos,
+        mut snapshot,
+    ) = {
+        let mut guard = state.lock().map_err(|e| e.to_string())?;
+        if let Some(p) = preset {
+            if p == "slim-strip" || p == "mini-hud" {
+                guard.overlay_preset = p;
+            }
+        }
 
-    if overlay && !was_overlay {
-        if let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) {
-            let logical = size.to_logical::<f64>(scale);
-            guard.saved_hangar_size = Some((logical.width, logical.height));
-        }
-        if let Ok(pos) = window.outer_position() {
-            guard.saved_hangar_pos = Some((pos.x, pos.y));
-        }
-    } else if !overlay && was_overlay {
-        if let Ok(pos) = window.outer_position() {
-            guard.saved_overlay_pos = Some((pos.x, pos.y));
-            guard.overlay_pos = Some((pos.x, pos.y));
-        }
-    }
+        let was_overlay = guard.overlay_mode;
 
-    guard.overlay_mode = overlay;
-    guard.click_through = if overlay { click_through } else { false };
+        if overlay && !was_overlay {
+            if let Some(sz) = measured_hangar_size {
+                guard.saved_hangar_size = Some(sz);
+            }
+            if let Some(pos) = measured_outer_pos {
+                guard.saved_hangar_pos = Some(pos);
+            }
+        } else if !overlay && was_overlay {
+            if let Some(pos) = measured_outer_pos {
+                guard.saved_overlay_pos = Some(pos);
+                guard.overlay_pos = Some(pos);
+            }
+        }
+
+        guard.overlay_mode = overlay;
+        guard.click_through = if overlay { click_through } else { false };
+
+        (
+            was_overlay,
+            guard.overlay_preset.clone(),
+            guard.click_through,
+            guard.saved_hangar_size,
+            guard.saved_hangar_pos,
+            guard.saved_overlay_pos,
+            guard.clone(),
+        )
+    };
 
     if overlay {
-        let (target_w, target_h) = preset_logical_dimensions(&guard.overlay_preset);
-        let _ = window.set_decorations(false);
-        let _ = window.set_always_on_top(true);
-        let _ = window.set_ignore_cursor_events(guard.click_through);
-        let _ = window.set_size(LogicalSize::new(target_w, target_h));
-
-        if !was_overlay {
-            if let Some((ox, oy)) = guard.saved_overlay_pos {
-                let _ = window.set_position(PhysicalPosition::new(ox, oy));
-            } else if let Some((cx, cy)) =
+        let (target_w, target_h) = preset_logical_dimensions(&active_preset);
+        if !was_overlay && target_overlay_pos.is_none() {
+            if let Some((cx, cy)) =
                 compute_corner_physical_pos(window, "top-right", target_w, target_h)
             {
-                guard.saved_overlay_pos = Some((cx, cy));
-                guard.overlay_pos = Some((cx, cy));
-                let _ = window.set_position(PhysicalPosition::new(cx, cy));
+                target_overlay_pos = Some((cx, cy));
+                if let Ok(mut guard) = state.lock() {
+                    guard.saved_overlay_pos = Some((cx, cy));
+                    guard.overlay_pos = Some((cx, cy));
+                    snapshot = guard.clone();
+                }
+            }
+        }
+
+        // Perform all Win32 / Cocoa window mutations AFTER dropping overlay_state lock.
+        let _ = window.set_decorations(false);
+        let _ = window.set_always_on_top(true);
+        let _ = window.set_ignore_cursor_events(target_click_through);
+        let _ = window.set_size(LogicalSize::new(target_w, target_h));
+        if !was_overlay {
+            if let Some((ox, oy)) = target_overlay_pos {
+                let _ = window.set_position(PhysicalPosition::new(ox, oy));
             }
         }
     } else {
         let _ = window.set_ignore_cursor_events(false);
         let _ = window.set_always_on_top(false);
         let _ = window.set_decorations(true);
-        let (w, h) = guard.saved_hangar_size.unwrap_or((1480.0, 920.0));
+        let (w, h) = hangar_size.unwrap_or((1480.0, 920.0));
         let _ = window.set_size(LogicalSize::new(w.max(960.0), h.max(640.0)));
-        if let Some((hx, hy)) = guard.saved_hangar_pos {
+        if let Some((hx, hy)) = hangar_pos {
             let _ = window.set_position(PhysicalPosition::new(hx, hy));
         }
     }
 
-    let snapshot = guard.clone();
     let _ = window.emit("overlay-state-changed", &snapshot);
     Ok(snapshot)
 }
@@ -205,21 +243,23 @@ pub fn apply_overlay_mode_internal(
     click_through: bool,
     preset: Option<String>,
 ) -> Result<OverlayWindowState, String> {
-    let mut guard = state.lock().map_err(|e| e.to_string())?;
-    if let Some(p) = preset {
-        if p == "slim-strip" || p == "mini-hud" {
-            guard.overlay_preset = p;
+    let snapshot = {
+        let mut guard = state.lock().map_err(|e| e.to_string())?;
+        if let Some(p) = preset {
+            if p == "slim-strip" || p == "mini-hud" {
+                guard.overlay_preset = p;
+            }
         }
-    }
-    guard.overlay_mode = overlay;
-    guard.click_through = if overlay { click_through } else { false };
-    let snapshot = guard.clone();
+        guard.overlay_mode = overlay;
+        guard.click_through = if overlay { click_through } else { false };
+        guard.clone()
+    };
     let _ = window.emit("overlay-state-changed", &snapshot);
     Ok(snapshot)
 }
 
 #[tauri::command]
-pub fn set_overlay_window_mode(
+pub async fn set_overlay_window_mode(
     window: WebviewWindow,
     state: State<'_, SharedOverlayState>,
     overlay: bool,
@@ -230,7 +270,7 @@ pub fn set_overlay_window_mode(
 }
 
 #[tauri::command]
-pub fn snap_overlay_corner(
+pub async fn snap_overlay_corner(
     window: WebviewWindow,
     state: State<'_, SharedOverlayState>,
     corner: String,
@@ -238,14 +278,23 @@ pub fn snap_overlay_corner(
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         use tauri::PhysicalPosition;
-        let mut guard = state.lock().map_err(|e| e.to_string())?;
-        let (w, h) = preset_logical_dimensions(&guard.overlay_preset);
-        if let Some((cx, cy)) = compute_corner_physical_pos(&window, &corner, w, h) {
-            guard.saved_overlay_pos = Some((cx, cy));
-            guard.overlay_pos = Some((cx, cy));
+        let active_preset = {
+            let guard = state.lock().map_err(|e| e.to_string())?;
+            guard.overlay_preset.clone()
+        };
+        let (w, h) = preset_logical_dimensions(&active_preset);
+        let computed = compute_corner_physical_pos(&window, &corner, w, h);
+        let snapshot = {
+            let mut guard = state.lock().map_err(|e| e.to_string())?;
+            if let Some((cx, cy)) = computed {
+                guard.saved_overlay_pos = Some((cx, cy));
+                guard.overlay_pos = Some((cx, cy));
+            }
+            guard.clone()
+        };
+        if let Some((cx, cy)) = computed {
             let _ = window.set_position(PhysicalPosition::new(cx, cy));
         }
-        let snapshot = guard.clone();
         let _ = window.emit("overlay-state-changed", &snapshot);
         return Ok(snapshot);
     }
@@ -258,7 +307,7 @@ pub fn snap_overlay_corner(
 }
 
 #[tauri::command]
-pub fn set_saved_overlay_pos(
+pub async fn set_saved_overlay_pos(
     state: State<'_, SharedOverlayState>,
     x: i32,
     y: i32,
@@ -270,26 +319,28 @@ pub fn set_saved_overlay_pos(
 }
 
 #[tauri::command]
-pub fn set_click_through(
+pub async fn set_click_through(
     window: WebviewWindow,
     state: State<'_, SharedOverlayState>,
     enabled: bool,
 ) -> Result<OverlayWindowState, String> {
-    let mut guard = state.lock().map_err(|e| e.to_string())?;
-    guard.click_through = enabled;
+    let snapshot = {
+        let mut guard = state.lock().map_err(|e| e.to_string())?;
+        guard.click_through = enabled;
+        guard.clone()
+    };
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         window
             .set_ignore_cursor_events(enabled)
             .map_err(|e| e.to_string())?;
     }
-    let snapshot = guard.clone();
     let _ = window.emit("overlay-state-changed", &snapshot);
     Ok(snapshot)
 }
 
 #[tauri::command]
-pub fn toggle_kneeboard_visibility(
+pub async fn toggle_kneeboard_visibility(
     window: WebviewWindow,
     state: State<'_, SharedOverlayState>,
 ) -> Result<bool, String> {
@@ -310,9 +361,11 @@ pub fn toggle_visibility_internal(
         } else {
             window.hide().map_err(|e| e.to_string())?;
         }
-        let mut guard = state.lock().map_err(|e| e.to_string())?;
-        guard.visible = next;
-        let snapshot = guard.clone();
+        let snapshot = {
+            let mut guard = state.lock().map_err(|e| e.to_string())?;
+            guard.visible = next;
+            guard.clone()
+        };
         let _ = window.emit("overlay-state-changed", &snapshot);
         return Ok(next);
     }
@@ -325,12 +378,14 @@ pub fn toggle_visibility_internal(
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
-pub fn register_shortcuts_internal(
+pub async fn register_shortcuts_internal(
     app: &AppHandle,
+    shortcut_lock: &ShortcutLock,
     bindings: &ShortcutBindings,
 ) -> Result<(), String> {
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+    let _guard = shortcut_lock.lock().await;
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
 
@@ -357,29 +412,35 @@ pub fn register_shortcuts_internal(
             if event.state != ShortcutState::Pressed {
                 return;
             }
-            if action_owned == "toggle-visibility" {
-                if let Some(win) = app_handle.get_webview_window("main") {
-                    let overlay_state = app_handle.state::<SharedOverlayState>();
-                    let _ = toggle_visibility_internal(&win, overlay_state.inner());
+            // Offload work from the OS hotkey hook thread immediately.
+            let handle = app_handle.clone();
+            let action = action_owned.clone();
+            tauri::async_runtime::spawn(async move {
+                if action == "toggle-visibility" {
+                    if let Some(win) = handle.get_webview_window("main") {
+                        let overlay_state = handle.state::<SharedOverlayState>();
+                        let _ = toggle_visibility_internal(&win, overlay_state.inner());
+                    }
+                } else if action == "toggle-clickthrough" {
+                    if let Some(win) = handle.get_webview_window("main") {
+                        let overlay_state = handle.state::<SharedOverlayState>();
+                        let click_snapshot = {
+                            if let Ok(mut guard) = overlay_state.lock() {
+                                let next = !guard.click_through;
+                                guard.click_through = next;
+                                Some((next, guard.clone()))
+                            } else {
+                                None
+                            }
+                        };
+                        if let Some((next, snapshot)) = click_snapshot {
+                            let _ = win.set_ignore_cursor_events(next);
+                            let _ = win.emit("overlay-state-changed", &snapshot);
+                        }
+                    }
                 }
-            } else if action_owned == "toggle-clickthrough" {
-                if let Some(win) = app_handle.get_webview_window("main") {
-                    let overlay_state = app_handle.state::<SharedOverlayState>();
-                    if let Ok(mut guard) = overlay_state.lock() {
-                        let next = !guard.click_through;
-                        guard.click_through = next;
-                        let _ = win.set_ignore_cursor_events(next);
-                        let snapshot = guard.clone();
-                        let _ = win.emit("overlay-state-changed", &snapshot);
-                    };
-                }
-            }
-            let _ = app_handle.emit(
-                "global-shortcut-action",
-                ShortcutActionPayload {
-                    action: action_owned.clone(),
-                },
-            );
+                let _ = handle.emit("global-shortcut-action", ShortcutActionPayload { action });
+            });
         })
         .map_err(|e| format!("Failed to register shortcut '{}': {}", trimmed, e))?;
     }
@@ -388,46 +449,101 @@ pub fn register_shortcuts_internal(
 }
 
 #[cfg(any(target_os = "android", target_os = "ios"))]
-pub fn register_shortcuts_internal(
+pub async fn register_shortcuts_internal(
     _app: &AppHandle,
+    _shortcut_lock: &ShortcutLock,
     _bindings: &ShortcutBindings,
 ) -> Result<(), String> {
     Ok(())
 }
 
 #[tauri::command]
-pub fn register_shortcuts(app: AppHandle, bindings: ShortcutBindings) -> Result<(), String> {
-    register_shortcuts_internal(&app, &bindings)
+pub async fn register_shortcuts(
+    app: AppHandle,
+    shortcut_lock: State<'_, ShortcutLock>,
+    bindings: ShortcutBindings,
+) -> Result<(), String> {
+    register_shortcuts_internal(&app, shortcut_lock.inner(), &bindings).await
 }
 
-fn profile_file_path(app: &AppHandle) -> Result<PathBuf, String> {
+fn overrides_file_path_for_dir(dir: &PathBuf) -> PathBuf {
+    dir.join("user_overrides.json")
+}
+
+fn legacy_profile_file_path_for_dir(dir: &PathBuf) -> PathBuf {
+    dir.join("user_profile.json")
+}
+
+#[tauri::command]
+pub async fn get_user_profile_path(app: AppHandle) -> Result<String, String> {
     let dir = app
         .path()
         .app_config_dir()
         .map_err(|e| format!("Failed to resolve app_config_dir: {}", e))?;
-    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create config dir: {}", e))?;
-    Ok(dir.join("user_profile.json"))
-}
-
-#[tauri::command]
-pub fn get_user_profile_path(app: AppHandle) -> Result<String, String> {
-    let p = profile_file_path(&app)?;
+    let p = tauri::async_runtime::spawn_blocking(move || -> Result<PathBuf, String> {
+        fs::create_dir_all(&dir).map_err(|e| format!("Failed to create config dir: {}", e))?;
+        Ok(overrides_file_path_for_dir(&dir))
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))??;
     Ok(p.to_string_lossy().to_string())
 }
 
 #[tauri::command]
-pub fn save_user_profile_disk(app: AppHandle, json_content: String) -> Result<String, String> {
-    let p = profile_file_path(&app)?;
-    fs::write(&p, json_content).map_err(|e| format!("Failed to write profile: {}", e))?;
+pub async fn save_user_profile_disk(
+    app: AppHandle,
+    disk_lock: State<'_, DiskIoLock>,
+    json_content: String,
+) -> Result<String, String> {
+    let _guard = disk_lock.lock().await;
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("Failed to resolve app_config_dir: {}", e))?;
+    let p = tauri::async_runtime::spawn_blocking(move || -> Result<PathBuf, String> {
+        fs::create_dir_all(&dir).map_err(|e| format!("Failed to create config dir: {}", e))?;
+        let target = overrides_file_path_for_dir(&dir);
+        let tmp = dir.join("user_overrides.json.tmp");
+        fs::write(&tmp, &json_content)
+            .map_err(|e| format!("Failed to write temp overrides file: {}", e))?;
+        if fs::rename(&tmp, &target).is_err() {
+            fs::write(&target, &json_content)
+                .map_err(|e| format!("Failed to write overrides file: {}", e))?;
+            let _ = fs::remove_file(&tmp);
+        }
+        Ok(target)
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))??;
     Ok(p.to_string_lossy().to_string())
 }
 
 #[tauri::command]
-pub fn load_user_profile_disk(app: AppHandle) -> Result<Option<String>, String> {
-    let p = profile_file_path(&app)?;
-    if !p.exists() {
-        return Ok(None);
-    }
-    let content = fs::read_to_string(&p).map_err(|e| format!("Failed to read profile: {}", e))?;
-    Ok(Some(content))
+pub async fn load_user_profile_disk(
+    app: AppHandle,
+    disk_lock: State<'_, DiskIoLock>,
+) -> Result<Option<String>, String> {
+    let _guard = disk_lock.lock().await;
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("Failed to resolve app_config_dir: {}", e))?;
+    tauri::async_runtime::spawn_blocking(move || -> Result<Option<String>, String> {
+        fs::create_dir_all(&dir).map_err(|e| format!("Failed to create config dir: {}", e))?;
+        let primary = overrides_file_path_for_dir(&dir);
+        if primary.exists() {
+            let content = fs::read_to_string(&primary)
+                .map_err(|e| format!("Failed to read user_overrides.json: {}", e))?;
+            return Ok(Some(content));
+        }
+        let legacy = legacy_profile_file_path_for_dir(&dir);
+        if legacy.exists() {
+            let content = fs::read_to_string(&legacy)
+                .map_err(|e| format!("Failed to read legacy user_profile.json: {}", e))?;
+            return Ok(Some(content));
+        }
+        Ok(None)
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))?
 }

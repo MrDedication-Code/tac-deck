@@ -228,11 +228,37 @@ pub fn apply_mock_snapshot(state: &mut TelemetryState, timestamp_ms: u64) {
     state.last_updated_ms = timestamp_ms;
 }
 
+fn round_opt(val: Option<f64>, scale: f64) -> Option<i64> {
+    val.map(|v| (v * scale).round() as i64)
+}
+
+/// Returns true only when telemetry values relevant to UI/logic actually changed,
+/// suppressing idle/duplicate 8111 polls and sub-display-precision noise.
+pub fn telemetry_meaningfully_changed(prev: &TelemetryState, next: &TelemetryState) -> bool {
+    prev.polling_enabled != next.polling_enabled
+        || prev.poll_interval_ms != next.poll_interval_ms
+        || prev.telemetry_host != next.telemetry_host
+        || prev.manual_override != next.manual_override
+        || prev.mock_enabled != next.mock_enabled
+        || prev.mock_aircraft_id != next.mock_aircraft_id
+        || prev.mock_bingo != next.mock_bingo
+        || prev.connected != next.connected
+        || prev.in_match != next.in_match
+        || prev.raw_type != next.raw_type
+        || prev.army != next.army
+        || prev.bingo_fuel != next.bingo_fuel
+        || round_opt(prev.speed_ias, 1.0) != round_opt(next.speed_ias, 1.0)
+        || round_opt(prev.mach, 100.0) != round_opt(next.mach, 100.0)
+        || round_opt(prev.altitude, 1.0) != round_opt(next.altitude, 1.0)
+        || round_opt(prev.fuel_pct, 1.0) != round_opt(next.fuel_pct, 1.0)
+}
+
 pub fn spawn_telemetry_poller(app: AppHandle, shared: SharedTelemetry) {
     tauri::async_runtime::spawn(async move {
-        // Bypass system proxies so localhost 8111 and LAN 192.168.x.x:8111 are queried directly.
+        // Bypass system proxies with tight connect/request timeouts so localhost 8111 or LAN polling never stalls.
         let client = reqwest::Client::builder()
-            .timeout(Duration::from_millis(800))
+            .connect_timeout(Duration::from_millis(300))
+            .timeout(Duration::from_millis(500))
             .no_proxy()
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
@@ -249,19 +275,24 @@ pub fn spawn_telemetry_poller(app: AppHandle, shared: SharedTelemetry) {
             };
 
             if mock_enabled {
-                let snapshot = {
+                let maybe_snapshot = {
                     let mut guard = shared.write().await;
-                    apply_mock_snapshot(&mut guard, now_ms());
-                    guard.clone()
+                    let mut candidate = guard.clone();
+                    apply_mock_snapshot(&mut candidate, guard.last_updated_ms);
+                    if telemetry_meaningfully_changed(&guard, &candidate) {
+                        candidate.last_updated_ms = now_ms();
+                        *guard = candidate.clone();
+                        Some(candidate)
+                    } else {
+                        None
+                    }
                 };
-                let _ = app.emit("telemetry-update", &snapshot);
+                if let Some(snapshot) = maybe_snapshot {
+                    let _ = app.emit("telemetry-update", &snapshot);
+                }
             } else if polling_enabled {
                 let ind_url = build_endpoint_url(&host, "indicators");
-                let state_url = build_endpoint_url(&host, "state");
-                let (ind_res, state_res) =
-                    tokio::join!(client.get(&ind_url).send(), client.get(&state_url).send());
-
-                let parsed_ind = match ind_res {
+                let parsed_ind = match client.get(&ind_url).send().await {
                     Ok(resp) if resp.status().is_success() => resp
                         .json::<Value>()
                         .await
@@ -270,50 +301,64 @@ pub fn spawn_telemetry_poller(app: AppHandle, shared: SharedTelemetry) {
                     _ => None,
                 };
 
-                let parsed_state = match state_res {
-                    Ok(resp) if resp.status().is_success() => resp
-                        .json::<Value>()
-                        .await
-                        .ok()
-                        .map(|j| parse_state_json(&j)),
-                    _ => None,
+                // Only fetch /state when an active aircraft match is live on /indicators.
+                let parsed_state = if parsed_ind.as_ref().map(|i| i.in_match).unwrap_or(false) {
+                    let state_url = build_endpoint_url(&host, "state");
+                    match client.get(&state_url).send().await {
+                        Ok(resp) if resp.status().is_success() => resp
+                            .json::<Value>()
+                            .await
+                            .ok()
+                            .map(|j| parse_state_json(&j)),
+                        _ => None,
+                    }
+                } else {
+                    None
                 };
 
-                let snapshot = {
+                let maybe_snapshot = {
                     let mut guard = shared.write().await;
+                    let mut candidate = guard.clone();
                     match parsed_ind {
                         Some(ind) => {
-                            guard.connected = true;
-                            guard.in_match = ind.in_match;
-                            guard.raw_type = ind.raw_type;
-                            guard.army = ind.army;
+                            candidate.connected = true;
+                            candidate.in_match = ind.in_match;
+                            candidate.raw_type = ind.raw_type;
+                            candidate.army = ind.army;
                             let st = parsed_state.filter(|s| s.valid);
-                            guard.speed_ias = st.as_ref().and_then(|s| s.speed_ias).or(ind.speed_ias);
-                            guard.mach = st.as_ref().and_then(|s| s.mach).or(ind.mach);
-                            guard.altitude = st.as_ref().and_then(|s| s.altitude).or(ind.altitude);
-                            guard.fuel_kg = st.as_ref().and_then(|s| s.fuel_kg);
-                            guard.fuel_max_kg = st.as_ref().and_then(|s| s.fuel_max_kg);
-                            guard.fuel_pct = st.as_ref().and_then(|s| s.fuel_pct);
-                            guard.bingo_fuel = st.as_ref().map(|s| s.bingo_fuel).unwrap_or(false);
+                            candidate.speed_ias = st.as_ref().and_then(|s| s.speed_ias).or(ind.speed_ias);
+                            candidate.mach = st.as_ref().and_then(|s| s.mach).or(ind.mach);
+                            candidate.altitude = st.as_ref().and_then(|s| s.altitude).or(ind.altitude);
+                            candidate.fuel_kg = st.as_ref().and_then(|s| s.fuel_kg);
+                            candidate.fuel_max_kg = st.as_ref().and_then(|s| s.fuel_max_kg);
+                            candidate.fuel_pct = st.as_ref().and_then(|s| s.fuel_pct);
+                            candidate.bingo_fuel = st.as_ref().map(|s| s.bingo_fuel).unwrap_or(false);
                         }
                         None => {
-                            guard.connected = false;
-                            guard.in_match = false;
-                            guard.raw_type = None;
-                            guard.army = None;
-                            guard.speed_ias = None;
-                            guard.mach = None;
-                            guard.altitude = None;
-                            guard.fuel_kg = None;
-                            guard.fuel_max_kg = None;
-                            guard.fuel_pct = None;
-                            guard.bingo_fuel = false;
+                            candidate.connected = false;
+                            candidate.in_match = false;
+                            candidate.raw_type = None;
+                            candidate.army = None;
+                            candidate.speed_ias = None;
+                            candidate.mach = None;
+                            candidate.altitude = None;
+                            candidate.fuel_kg = None;
+                            candidate.fuel_max_kg = None;
+                            candidate.fuel_pct = None;
+                            candidate.bingo_fuel = false;
                         }
                     }
-                    guard.last_updated_ms = now_ms();
-                    guard.clone()
+                    if telemetry_meaningfully_changed(&guard, &candidate) {
+                        candidate.last_updated_ms = now_ms();
+                        *guard = candidate.clone();
+                        Some(candidate)
+                    } else {
+                        None
+                    }
                 };
-                let _ = app.emit("telemetry-update", &snapshot);
+                if let Some(snapshot) = maybe_snapshot {
+                    let _ = app.emit("telemetry-update", &snapshot);
+                }
             }
 
             tokio::time::sleep(Duration::from_millis(interval_ms)).await;
@@ -485,5 +530,33 @@ mod tests {
         assert!(state.bingo_fuel);
         assert_eq!(state.fuel_pct, Some(14.0));
         assert_eq!(state.last_updated_ms, 123456);
+    }
+
+    #[test]
+    fn telemetry_change_detection_suppresses_identical_ticks() {
+        let mut prev = TelemetryState::default();
+        prev.connected = true;
+        prev.in_match = true;
+        prev.raw_type = Some("harrier_gr7".to_string());
+        prev.speed_ias = Some(900.1);
+        prev.mach = Some(0.841);
+        prev.altitude = Some(2500.2);
+        prev.fuel_pct = Some(64.2);
+
+        let mut same_tick = prev.clone();
+        same_tick.last_updated_ms = 999_999;
+        same_tick.speed_ias = Some(900.4);
+        same_tick.mach = Some(0.844);
+        same_tick.altitude = Some(2500.4);
+        same_tick.fuel_pct = Some(64.4);
+        assert!(!telemetry_meaningfully_changed(&prev, &same_tick));
+
+        let mut speed_changed = prev.clone();
+        speed_changed.speed_ias = Some(902.0);
+        assert!(telemetry_meaningfully_changed(&prev, &speed_changed));
+
+        let mut bingo_changed = prev.clone();
+        bingo_changed.bingo_fuel = true;
+        assert!(telemetry_meaningfully_changed(&prev, &bingo_changed));
     }
 }

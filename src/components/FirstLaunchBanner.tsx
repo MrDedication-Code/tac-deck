@@ -8,7 +8,7 @@ interface FirstLaunchBannerProps {
   onDismiss: () => void;
 }
 
-export const FirstLaunchBanner: React.FC<FirstLaunchBannerProps> = ({
+export const FirstLaunchBanner: React.FC<FirstLaunchBannerProps> = React.memo(({
   currentRig,
   telemetryConnected,
   onSelectRig,
@@ -59,4 +59,5 @@ export const FirstLaunchBanner: React.FC<FirstLaunchBannerProps> = ({
       </div>
     </div>
   );
-};
+});
+FirstLaunchBanner.displayName = 'FirstLaunchBanner';

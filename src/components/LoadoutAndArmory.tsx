@@ -12,7 +12,7 @@ interface LoadoutNavAndHeaderProps {
   onSelectWeapon: (idx: number) => void;
 }
 
-export const LoadoutNavAndHeader: React.FC<LoadoutNavAndHeaderProps> = ({
+export const LoadoutNavAndHeader: React.FC<LoadoutNavAndHeaderProps> = React.memo(({
   overlayMode,
   aircraft,
   loadouts,
@@ -130,7 +130,8 @@ export const LoadoutNavAndHeader: React.FC<LoadoutNavAndHeaderProps> = ({
       )}
     </>
   );
-};
+});
+LoadoutNavAndHeader.displayName = 'LoadoutNavAndHeader';
 
 interface ArmoryPanelProps {
   aircraft: AircraftProfile;
@@ -143,7 +144,7 @@ interface ArmoryPanelProps {
   onAddToActiveLoadout: (weapon: Weapon) => void;
 }
 
-export const ArmoryPanel: React.FC<ArmoryPanelProps> = ({
+export const ArmoryPanel: React.FC<ArmoryPanelProps> = React.memo(({
   aircraft,
   armoryCategory,
   onSelectCategory,
@@ -217,4 +218,5 @@ export const ArmoryPanel: React.FC<ArmoryPanelProps> = ({
       </div>
     </section>
   );
-};
+});
+ArmoryPanel.displayName = 'ArmoryPanel';

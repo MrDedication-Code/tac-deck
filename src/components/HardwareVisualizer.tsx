@@ -1,5 +1,5 @@
 import React from 'react';
-import { HARDWARE_KEYS } from '../constants/hardwareKeys';
+import { HARDWARE_KEYS_BY_ID } from '../constants/hardwareKeys';
 import { getKeyToken, RIG_PRESETS, type RigPresetId } from '../constants/rigPresets';
 import type { AircraftProfile, BindCategory, OverlayPreset, Weapon } from '../types/tacDeck';
 import { getEffectiveWeaponBinds } from '../utils/tacDeckData';
@@ -14,7 +14,7 @@ interface HardwareVisualizerProps {
   onHoverKeyId?: (keyId: string | null) => void;
 }
 
-export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = ({
+export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = React.memo(({
   aircraft,
   weapon,
   overlayMode,
@@ -35,7 +35,7 @@ export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = ({
     const set = new Set<string>();
     for (const kId of hoveredStepKeys) {
       set.add(kId);
-      const hw = HARDWARE_KEYS.find((k) => k.id === kId);
+      const hw = HARDWARE_KEYS_BY_ID[kId];
       if (hw?.keys) {
         for (const sub of hw.keys) set.add(sub);
       }
@@ -46,7 +46,7 @@ export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = ({
   const keyClasses = React.useMemo(() => {
     const map: Record<string, BindCategory> = {};
     for (const bind of effectiveBinds) {
-      const hw = HARDWARE_KEYS.find((k) => k.id === bind.keyId);
+      const hw = HARDWARE_KEYS_BY_ID[bind.keyId];
       const targets = hw?.keys ? hw.keys : [bind.keyId];
       for (const kId of targets) {
         if (
@@ -551,4 +551,5 @@ export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = ({
       </div>
     </section>
   );
-};
+});
+HardwareVisualizer.displayName = 'HardwareVisualizer';

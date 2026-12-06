@@ -1,5 +1,5 @@
 import React from 'react';
-import { HARDWARE_KEYS } from '../constants/hardwareKeys';
+import { HARDWARE_KEYS_BY_ID } from '../constants/hardwareKeys';
 import {
   extractStepKeyIds,
   type RigPresetId,
@@ -36,7 +36,7 @@ function stepMatchesHoveredKey(stepKeys: string[], hoveredKeyId: string | null):
   if (!hoveredKeyId) return false;
   if (stepKeys.includes(hoveredKeyId)) return true;
   return stepKeys.some((sk) => {
-    const hw = HARDWARE_KEYS.find((k) => k.id === sk);
+    const hw = HARDWARE_KEYS_BY_ID[sk];
     return hw?.keys ? hw.keys.includes(hoveredKeyId) : false;
   });
 }
@@ -51,7 +51,7 @@ interface WeaponProcedureCardProps {
   onHoverStepKeys?: (keys: string[] | null) => void;
 }
 
-export const WeaponProcedureCard: React.FC<WeaponProcedureCardProps> = ({
+export const WeaponProcedureCard: React.FC<WeaponProcedureCardProps> = React.memo(({
   weapon,
   overlayMode,
   overlayPreset = 'mini-hud',
@@ -178,4 +178,5 @@ export const WeaponProcedureCard: React.FC<WeaponProcedureCardProps> = ({
       )}
     </section>
   );
-};
+});
+WeaponProcedureCard.displayName = 'WeaponProcedureCard';
