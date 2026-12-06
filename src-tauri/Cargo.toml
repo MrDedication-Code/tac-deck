@@ -1,6 +1,6 @@
 [package]
 name = "tac-deck"
-version = "0.1.1"
+version = "0.1.2"
 description = "TAC-DECK // War Thunder Top-Tier Tactical Kneeboard"
 authors = ["TAC-DECK"]
 edition = "2021"

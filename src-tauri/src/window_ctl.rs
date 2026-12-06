@@ -37,8 +37,22 @@ impl Default for OverlayWindowState {
 }
 
 pub type SharedOverlayState = Mutex<OverlayWindowState>;
-pub type ShortcutLock = tokio::sync::Mutex<()>;
-pub type DiskIoLock = tokio::sync::Mutex<()>;
+
+pub struct ShortcutLock(pub tokio::sync::Mutex<()>);
+
+impl ShortcutLock {
+    pub fn new() -> Self {
+        Self(tokio::sync::Mutex::new(()))
+    }
+}
+
+pub struct DiskIoLock(pub tokio::sync::Mutex<()>);
+
+impl DiskIoLock {
+    pub fn new() -> Self {
+        Self(tokio::sync::Mutex::new(()))
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -385,7 +399,7 @@ pub async fn register_shortcuts_internal(
 ) -> Result<(), String> {
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-    let _guard = shortcut_lock.lock().await;
+    let _guard = shortcut_lock.0.lock().await;
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
 
@@ -401,13 +415,14 @@ pub async fn register_shortcuts_internal(
         (&bindings.weapon_next, "weapon-next"),
     ];
 
+    let mut errors: Vec<String> = Vec::new();
     for (combo, action_name) in entries {
         let trimmed = combo.trim();
         if trimmed.is_empty() {
             continue;
         }
         let action_owned = action_name.to_string();
-        gs.on_shortcut(trimmed, move |app_handle, _shortcut, event| {
+        if let Err(e) = gs.on_shortcut(trimmed, move |app_handle, _shortcut, event| {
             // Filter strictly on Pressed to prevent double-firing on key release.
             if event.state != ShortcutState::Pressed {
                 return;
@@ -441,8 +456,13 @@ pub async fn register_shortcuts_internal(
                 }
                 let _ = handle.emit("global-shortcut-action", ShortcutActionPayload { action });
             });
-        })
-        .map_err(|e| format!("Failed to register shortcut '{}': {}", trimmed, e))?;
+        }) {
+            errors.push(format!("'{}': {}", trimmed, e));
+        }
+    }
+
+    if !errors.is_empty() {
+        return Err(format!("Failed to register shortcut(s): {}", errors.join("; ")));
     }
 
     Ok(())
@@ -495,7 +515,7 @@ pub async fn save_user_profile_disk(
     disk_lock: State<'_, DiskIoLock>,
     json_content: String,
 ) -> Result<String, String> {
-    let _guard = disk_lock.lock().await;
+    let _guard = disk_lock.0.lock().await;
     let dir = app
         .path()
         .app_config_dir()
@@ -523,7 +543,7 @@ pub async fn load_user_profile_disk(
     app: AppHandle,
     disk_lock: State<'_, DiskIoLock>,
 ) -> Result<Option<String>, String> {
-    let _guard = disk_lock.lock().await;
+    let _guard = disk_lock.0.lock().await;
     let dir = app
         .path()
         .app_config_dir()

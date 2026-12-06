@@ -28,8 +28,8 @@ struct OverlayPosPayload {
 pub fn run() {
     let telemetry_state: SharedTelemetry = Arc::new(RwLock::new(TelemetryState::default()));
     let overlay_state: SharedOverlayState = Mutex::new(OverlayWindowState::default());
-    let shortcut_lock: ShortcutLock = ShortcutLock::new(());
-    let disk_lock: DiskIoLock = DiskIoLock::new(());
+    let shortcut_lock = ShortcutLock::new();
+    let disk_lock = DiskIoLock::new();
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_fs::init())
@@ -90,4 +90,21 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running TAC-DECK Tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::any::TypeId;
+    use std::collections::HashSet;
+
+    #[test]
+    fn managed_state_types_are_all_distinct() {
+        let mut ids = HashSet::new();
+        assert!(ids.insert(TypeId::of::<SharedTelemetry>()));
+        assert!(ids.insert(TypeId::of::<SharedOverlayState>()));
+        assert!(ids.insert(TypeId::of::<ShortcutLock>()));
+        assert!(ids.insert(TypeId::of::<DiskIoLock>()));
+        assert_eq!(ids.len(), 4);
+    }
 }
