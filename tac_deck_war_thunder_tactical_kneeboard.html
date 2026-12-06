@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TAC-DECK // War Thunder Tactical Kneeboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Chakra Petch"', 'Inter', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            slatebg: '#0a0f16',
+            panel: '#101722',
+            panel2: '#0d131c',
+            borderhud: '#1d2c3e',
+            cyanHud: '#00e5ff',
+            amberHud: '#ffb300',
+            crimsonHud: '#ff3d57',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #0a0f16;
+      --panel: #101722;
+      --border: #1d2c3e;
+      --cyan: #00e5ff;
+      --amber: #ffb300;
+      --crimson: #ff3d57;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: #e2e8f0;
+      background-image:
+        linear-gradient(to right, rgba(29, 44, 62, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(29, 44, 62, 0.22) 1px, transparent 1px);
+      background-size: 28px 28px;
+      overflow-x: hidden;
+      padding-bottom: 44px;
+    }
+
+    .hud-panel {
+      background: linear-gradient(180deg, rgba(16, 23, 34, 0.96) 0%, rgba(12, 18, 27, 0.98) 100%);
+      border: 1px solid #1d2c3e;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.48);
+    }
+
+    .hud-glow-cyan {
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.32), inset 0 0 8px rgba(0, 229, 255, 0.16);
+      border-color: #00e5ff !important;
+      color: #00e5ff !important;
+      background-color: rgba(0, 229, 255, 0.14) !important;
+    }
+
+    .hud-glow-amber {
+      box-shadow: 0 0 14px rgba(255, 179, 0, 0.32), inset 0 0 8px rgba(255, 179, 0, 0.16);
+      border-color: #ffb300 !important;
+      color: #ffb300 !important;
+      background-color: rgba(255, 179, 0, 0.14) !important;
+    }
+
+    .hud-glow-crimson {
+      box-shadow: 0 0 14px rgba(255, 61, 87, 0.38), inset 0 0 8px rgba(255, 61, 87, 0.18);
+      border-color: #ff3d57 !important;
+      color: #ff3d57 !important;
+      background-color: rgba(255, 61, 87, 0.16) !important;
+    }
+
+    /* SVG Mouse Regions */
+    .mouse-region {
+      fill: #141d2a;
+      stroke: #293c52;
+      stroke-width: 1.5;
+      transition: all 0.18s ease;
+    }
+    .mouse-region.active-target {
+      fill: rgba(0, 229, 255, 0.26);
+      stroke: #00e5ff;
+      stroke-width: 2.2;
+      filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.75));
+    }
+    .mouse-region.active-weapon {
+      fill: rgba(255, 179, 0, 0.26);
+      stroke: #ffb300;
+      stroke-width: 2.2;
+      filter: drop-shadow(0 0 6px rgba(255, 179, 0, 0.75));
+    }
+    .mouse-region.active-fire {
+      fill: rgba(255, 61, 87, 0.3);
+      stroke: #ff3d57;
+      stroke-width: 2.2;
+      filter: drop-shadow(0 0 6px rgba(255, 61, 87, 0.8));
+    }
+
+    /* Keyboard Keycap Base */
+    .keycap {
+      background: #121a26;
+      border: 1px solid #243549;
+      border-bottom-width: 3px;
+      color: #64748b;
+      transition: all 0.16s ease;
+      user-select: none;
+    }
+    .keycap.active-target {
+      background: rgba(0, 229, 255, 0.16);
+      border-color: #00e5ff;
+      color: #e0fbff;
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.45), inset 0 0 6px rgba(0, 229, 255, 0.2);
+    }
+    .keycap.active-weapon {
+      background: rgba(255, 179, 0, 0.16);
+      border-color: #ffb300;
+      color: #fff3d1;
+      box-shadow: 0 0 12px rgba(255, 179, 0, 0.45), inset 0 0 6px rgba(255, 179, 0, 0.2);
+    }
+    .keycap.active-fire {
+      background: rgba(255, 61, 87, 0.18);
+      border-color: #ff3d57;
+      color: #ffe0e6;
+      box-shadow: 0 0 12px rgba(255, 61, 87, 0.5), inset 0 0 6px rgba(255, 61, 87, 0.22);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0a0f16; }
+    ::-webkit-scrollbar-thumb { background: #1d2c3e; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #2d445c; }
+
+    /* Compact Overlay Mode */
+    body.compact-mode {
+      padding-bottom: 12px;
+    }
+    body.compact-mode .hide-in-compact {
+      display: none !important;
+    }
+    body.compact-mode .compact-pad {
+      padding-top: 0.45rem !important;
+      padding-bottom: 0.45rem !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased selection:bg-cyanHud/30 selection:text-cyanHud">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- TOP COMMAND BAR                                                       -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 border-b border-borderhud bg-slatebg/95 backdrop-blur-md">
+    <div class="max-w-[1640px] mx-auto px-3 sm:px-5 py-2.5 compact-pad flex flex-wrap items-center justify-between gap-2.5">
+      
+      <!-- Brand Header -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-2.5 h-2.5 rounded-full bg-cyanHud shadow-[0_0_10px_#00e5ff]"></div>
+        <span class="font-display font-bold tracking-wider text-sm sm:text-base text-white">
+          TAC-DECK <span class="text-cyanHud/80 text-xs font-mono font-normal hidden md:inline">// WAR THUNDER TACTICAL KNEEBOARD</span>
+        </span>
+      </div>
+
+      <!-- Aircraft Switcher Pills ([ / ]) -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span class="hide-in-compact text-[10px] font-mono text-slate-500 uppercase mr-0.5">[ / ]</span>
+        <div id="aircraft-pills" class="flex items-center gap-1.5 flex-wrap"></div>
+      </div>
+
+      <!-- View Mode Switcher (A) -->
+      <div class="flex items-center bg-panel2 p-1 rounded-lg border border-borderhud">
+        <button id="btn-mode-loadouts" class="px-2.5 py-1 rounded-md text-xs font-mono font-semibold transition">
+          LOADOUTS
+        </button>
+        <button id="btn-mode-armory" class="px-2.5 py-1 rounded-md text-xs font-mono font-semibold transition">
+          ARMORY <kbd class="ml-1 px-1 py-0.5 text-[10px] rounded bg-slatebg/80 border border-borderhud text-slate-400">A</kbd>
+        </button>
+      </div>
+
+      <!-- Utility Actions -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-compact-toggle" title="Toggle Compact Overlay Mode (O)" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-panel border border-borderhud hover:border-cyanHud text-slate-300 hover:text-cyanHud text-xs font-mono transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          <span id="compact-label">OVERLAY</span>
+          <kbd class="px-1 py-0.5 text-[10px] rounded bg-slatebg border border-borderhud text-slate-400">O</kbd>
+        </button>
+
+        <button id="btn-open-editor" class="hide-in-compact flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-panel border border-borderhud hover:border-amberHud text-slate-200 hover:text-amberHud text-xs font-mono transition">
+          <span>TEMPLATE EDITOR</span>
+        </button>
+
+        <button id="btn-open-json" class="hide-in-compact flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-panel border border-borderhud hover:border-cyanHud text-slate-200 hover:text-cyanHud text-xs font-mono transition">
+          <span>JSON</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Loadout Flicker Strip (Visible in Loadouts Mode) -->
+    <div id="loadout-nav-strip" class="border-t border-borderhud/70 bg-panel2/85 px-3 sm:px-5 py-1.5">
+      <div class="max-w-[1640px] mx-auto flex items-center justify-between gap-3 flex-wrap">
+        <nav id="loadout-tabs" class="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5" aria-label="Nuclear Escalation Loadouts"></nav>
+        <div id="aircraft-theater-badge" class="hide-in-compact text-[11px] font-mono text-cyanHud/80 uppercase tracking-widest"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE                                                        -->
+  <!-- ===================================================================== -->
+  <main class="max-w-[1640px] mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- LOADOUTS VIEW: HEADER & PYLON STRIP -->
+    <section id="section-loadout-header" class="hud-panel rounded-xl p-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-borderhud/80">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span id="loadout-index-badge" class="font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-cyanHud/15 border border-cyanHud/50 text-cyanHud">CARD 01</span>
+          <h1 id="loadout-title" class="font-display font-bold text-xl sm:text-2xl tracking-wide text-white uppercase"></h1>
+          <span id="loadout-role-badge" class="font-mono text-[11px] font-semibold px-2.5 py-1 rounded-md bg-amberHud/15 border border-amberHud/50 text-amberHud uppercase tracking-wider"></span>
+        </div>
+
+        <!-- Weapon Selector Strip (Q/E) -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">Weapon [Q/E]:</span>
+          <div id="weapon-selector-strip" class="flex items-center gap-1.5 flex-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Pylons + Loadout Tactic -->
+      <div class="pt-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">Pylons:</span>
+          <div id="pylon-list" class="flex items-center gap-1.5 flex-wrap"></div>
+        </div>
+        <div id="loadout-tactic-text" class="text-xs text-slate-300 bg-slatebg/70 border border-borderhud/80 rounded-lg px-3 py-1.5 max-w-xl"></div>
+      </div>
+    </section>
+
+    <!-- ARMORY VIEW: CATEGORY FILTER & WEAPON PICKER -->
+    <section id="section-armory-bar" class="hidden hud-panel rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-borderhud/80 pb-3">
+        <div>
+          <div class="text-[10px] font-mono text-cyanHud uppercase tracking-widest">Complete Ordnance Database</div>
+          <h1 id="armory-aircraft-heading" class="font-display font-bold text-xl text-white uppercase">FULL WEAPONS ARMORY</h1>
+        </div>
+        <div id="armory-category-filters" class="flex items-center gap-1.5 flex-wrap"></div>
+      </div>
+      <div id="armory-weapon-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 max-h-44 overflow-y-auto pr-1"></div>
+    </section>
+
+    <!-- CORE 2-COLUMN TACTICAL GRID (ALWAYS VISIBLE) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+
+      <!-- LEFT COLUMN: ACTIVE WEAPON PROCEDURE & TACTICAL NOTE (5 cols) -->
+      <section class="xl:col-span-5 hud-panel rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+        <div class="flex items-start justify-between gap-3 border-b border-borderhud/80 pb-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="weapon-category-tag" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-cyanHud/15 border border-cyanHud/40 text-cyanHud uppercase"></span>
+              <span id="weapon-guidance-tag" class="text-[10px] font-mono text-slate-400 uppercase"></span>
+            </div>
+            <h2 id="weapon-name-heading" class="font-display font-bold text-lg sm:text-xl text-white mt-1"></h2>
+          </div>
+          <div class="text-right shrink-0 space-y-1">
+            <div id="weapon-envelope-badge" class="font-mono text-xs px-2.5 py-1 rounded-lg bg-slatebg border border-borderhud text-cyanHud"></div>
+            <div id="weapon-mass-badge" class="font-mono text-[11px] text-slate-400"></div>
+          </div>
+        </div>
+
+        <!-- Step-by-Step Employment Flow -->
+        <div id="weapon-steps-list" class="space-y-2.5"></div>
+
+        <!-- Tactical Note / Nuclear Escalation Quirk -->
+        <div id="weapon-note-box" class="rounded-lg bg-amberHud/10 border border-amberHud/40 p-3.5 flex gap-3 items-start">
+          <div class="mt-0.5 text-amberHud shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <div>
+            <div class="text-[11px] font-mono font-bold text-amberHud uppercase tracking-wider mb-0.5">Nuclear Escalation Note</div>
+            <p id="weapon-note-text" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: LIVE HARDWARE KEYBIND VISUALIZER (7 cols) -->
+      <section class="xl:col-span-7 hud-panel rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-borderhud/80 pb-3">
+          <div>
+            <div class="text-[10px] font-mono text-cyanHud uppercase tracking-widest">Live Hardware Mapping</div>
+            <h2 class="font-display font-bold text-lg text-white">RAZER BASILISK & CORSAIR KEYBOARD</h2>
+          </div>
+          <!-- Color Legend -->
+          <div class="flex items-center gap-3 text-[11px] font-mono">
+            <span class="flex items-center gap-1.5 text-cyanHud"><span class="w-2.5 h-2.5 rounded-sm bg-cyanHud shadow-[0_0_8px_#00e5ff]"></span>Target / Pod / Radar</span>
+            <span class="flex items-center gap-1.5 text-amberHud"><span class="w-2.5 h-2.5 rounded-sm bg-amberHud shadow-[0_0_8px_#ffb300]"></span>Weapon / Mode</span>
+            <span class="flex items-center gap-1.5 text-crimsonHud"><span class="w-2.5 h-2.5 rounded-sm bg-crimsonHud shadow-[0_0_8px_#ff3d57]"></span>Lock / Fire / CM</span>
+          </div>
+        </div>
+
+        <!-- Hardware Diagrams Container -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          
+          <!-- RAZER BASILISK MOUSE SVG (4 cols) -->
+          <div class="md:col-span-4 flex flex-col items-center justify-center bg-slatebg/75 rounded-xl border border-borderhud/70 p-3 relative">
+            <div class="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-1 self-start">Razer Basilisk</div>
+            <svg viewBox="0 0 220 286" class="w-full max-w-[200px] h-auto select-none" aria-label="Razer Basilisk Mouse Keybind Diagram">
+              <path d="M110 2 L110 24" stroke="#243549" stroke-width="4" stroke-linecap="round"/>
+              <path d="M62 42 C62 24, 158 24, 158 42 L166 135 C170 198, 160 266, 110 270 C62 266, 52 205, 56 142 L40 162 C32 170, 32 195, 44 210 L56 220" fill="#0c121b" stroke="#1d2c3e" stroke-width="2"/>
+              <path d="M56 138 L36 160 C29 169, 30 194, 42 208 L58 220 L58 145 Z" fill="#101824" stroke="#1d2c3e" stroke-width="1.5"/>
+
+              <!-- LMB -->
+              <path data-key="LMB" class="mouse-region" d="M64 42 C64 28, 102 26, 104 28 L104 114 L58 114 Z" />
+              <text x="80" y="78" text-anchor="middle" class="fill-slate-300 font-mono text-[11px] font-bold pointer-events-none">LMB</text>
+
+              <!-- RMB -->
+              <path data-key="RMB" class="mouse-region" d="M116 28 C118 26, 156 28, 156 42 L162 114 L116 114 Z" />
+              <text x="140" y="78" text-anchor="middle" class="fill-slate-300 font-mono text-[11px] font-bold pointer-events-none">RMB</text>
+
+              <!-- MMB -->
+              <rect data-key="MMB" class="mouse-region" x="103" y="44" width="14" height="38" rx="6" />
+              <text x="110" y="39" text-anchor="middle" class="fill-slate-400 font-mono text-[9px] font-bold pointer-events-none">MMB</text>
+
+              <!-- DPI decorative -->
+              <rect x="106" y="90" width="8" height="10" rx="2" fill="#182230" stroke="#263649" stroke-width="1"/>
+              <rect x="106" y="103" width="8" height="10" rx="2" fill="#182230" stroke="#263649" stroke-width="1"/>
+
+              <!-- M5 Forward Thumb -->
+              <path data-key="M5" class="mouse-region" d="M51 98 L61 95 L61 132 L50 132 Z" />
+              <text x="27" y="118" text-anchor="middle" class="fill-slate-400 font-mono text-[10px] font-bold pointer-events-none">M5</text>
+              <line x1="38" y1="115" x2="50" y2="115" stroke="#2a3d52" stroke-width="1"/>
+
+              <!-- M4 Back Thumb -->
+              <path data-key="M4" class="mouse-region" d="M50 137 L61 137 L61 174 L51 172 Z" />
+              <text x="27" y="158" text-anchor="middle" class="fill-slate-400 font-mono text-[10px] font-bold pointer-events-none">M4</text>
+              <line x1="38" y1="155" x2="50" y2="155" stroke="#2a3d52" stroke-width="1"/>
+
+              <!-- CLUTCH Front Thumb Paddle -->
+              <path data-key="CLUTCH" class="mouse-region" d="M40 72 L53 68 L53 93 L40 93 Z" />
+              <text x="20" y="83" text-anchor="middle" class="fill-slate-400 font-mono text-[9px] font-bold pointer-events-none">CLU</text>
+              <line x1="31" y1="80" x2="40" y2="80" stroke="#2a3d52" stroke-width="1"/>
+
+              <path d="M62 122 Q110 132 158 122" fill="none" stroke="#1d2c3e" stroke-width="1.5"/>
+              <circle cx="110" cy="208" r="14" fill="none" stroke="#1d2c3e" stroke-width="1.2" stroke-dasharray="3 3"/>
+              <text x="110" y="211" text-anchor="middle" class="fill-slate-600 font-mono text-[9px] pointer-events-none">BASILISK</text>
+            </svg>
+          </div>
+
+          <!-- CORSAIR FULL-SIZE KEYBOARD CLUSTERS (8 cols) -->
+          <div class="md:col-span-8 flex flex-col gap-3 bg-slatebg/75 rounded-xl border border-borderhud/70 p-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono text-slate-500 uppercase tracking-widest">Left-Hand Combat Cluster</span>
+              <span class="text-[10px] font-mono text-slate-500 uppercase tracking-widest">Numpad Radar</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <!-- Left Hand Main Block (8 cols) -->
+              <div class="sm:col-span-8 space-y-1.5 font-mono text-[11px] font-bold">
+                <div class="grid grid-cols-6 gap-1.5">
+                  <div data-key="K_1" class="keycap h-9 rounded-md flex items-center justify-center">1</div>
+                  <div data-key="K_2" class="keycap h-9 rounded-md flex items-center justify-center">2</div>
+                  <div data-key="K_3" class="keycap h-9 rounded-md flex items-center justify-center">3</div>
+                  <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">4</div>
+                  <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">5</div>
+                  <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">6</div>
+                </div>
+                <div class="grid grid-cols-6 gap-1.5">
+                  <div data-key="K_Q" class="keycap h-9 rounded-md flex items-center justify-center">Q</div>
+                  <div data-key="K_W" class="keycap h-9 rounded-md flex items-center justify-center">W</div>
+                  <div data-key="K_E" class="keycap h-9 rounded-md flex items-center justify-center">E</div>
+                  <div data-key="K_R" class="keycap h-9 rounded-md flex items-center justify-center">R</div>
+                  <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">T</div>
+                  <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">Y</div>
+                </div>
+                <div class="grid grid-cols-6 gap-1.5">
+                  <div data-key="K_A" class="keycap h-9 rounded-md flex items-center justify-center">A</div>
+                  <div data-key="K_S" class="keycap h-9 rounded-md flex items-center justify-center">S</div>
+                  <div data-key="K_D" class="keycap h-9 rounded-md flex items-center justify-center">D</div>
+                  <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">F</div>
+                  <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">G</div>
+                  <div data-key="K_L" class="keycap h-9 rounded-md flex items-center justify-center">L</div>
+                </div>
+                <div class="grid grid-cols-6 gap-1.5">
+                  <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">Z</div>
+                  <div data-key="K_X" class="keycap h-9 rounded-md flex items-center justify-center">X</div>
+                  <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">C</div>
+                  <div data-key="K_V" class="keycap h-9 rounded-md flex items-center justify-center">V</div>
+                  <div data-key="K_B" class="keycap h-9 rounded-md flex items-center justify-center">B</div>
+                  <div data-key="K_N" class="keycap h-9 rounded-md flex items-center justify-center">N</div>
+                </div>
+                <div class="grid grid-cols-6 gap-1.5">
+                  <div class="keycap h-8 rounded-md flex items-center justify-center opacity-35 text-[10px]">CTRL</div>
+                  <div data-key="K_ALT" class="keycap h-8 rounded-md flex items-center justify-center col-span-2 text-[10px]">ALT</div>
+                  <div class="keycap h-8 rounded-md flex items-center justify-center col-span-3 opacity-35 text-[10px]">SPACE</div>
+                </div>
+              </div>
+
+              <!-- Numpad Radar Block (4 cols) + Aircraft-Aware No-Radar Overlay -->
+              <div class="sm:col-span-4 relative pl-0 sm:pl-2 sm:border-l border-borderhud/60">
+                <div id="numpad-radar-keys" class="space-y-1.5 font-mono text-[11px] font-bold transition-opacity duration-200">
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">7</div>
+                    <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">8</div>
+                    <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">9</div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <div data-key="NUM_4" class="keycap h-9 rounded-md flex items-center justify-center">4</div>
+                    <div data-key="NUM_5" class="keycap h-9 rounded-md flex items-center justify-center">5</div>
+                    <div class="keycap h-9 rounded-md flex items-center justify-center opacity-35">6</div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <div data-key="NUM_1" class="keycap h-9 rounded-md flex items-center justify-center">1</div>
+                    <div data-key="NUM_2" class="keycap h-9 rounded-md flex items-center justify-center">2</div>
+                    <div data-key="NUM_3" class="keycap h-9 rounded-md flex items-center justify-center">3</div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <div data-key="NUM_0" class="keycap h-8 rounded-md flex items-center justify-center col-span-2">NUM 0</div>
+                    <div class="keycap h-8 rounded-md flex items-center justify-center opacity-35">.</div>
+                  </div>
+                </div>
+
+                <!-- Harrier GR.7 No-Radar HUD Badge -->
+                <div id="no-radar-badge" class="hidden absolute inset-0 sm:left-2 flex items-center justify-center p-2 bg-slatebg/70 backdrop-blur-[1px] rounded-lg">
+                  <div class="w-full text-center px-2.5 py-3 rounded-lg bg-amberHud/15 border border-amberHud/70 shadow-[0_0_16px_rgba(255,179,0,0.22)]">
+                    <div class="text-[10px] font-mono font-bold text-amberHud tracking-wider leading-snug">
+                      NO AIRBORNE RADAR
+                    </div>
+                    <div class="text-[9px] font-mono text-amber-200/90 mt-1 leading-tight">
+                      TIALD / FLIR / MAW EQUIPPED
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ACTIVE BINDS LEGEND STRIP -->
+        <div>
+          <div class="text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-2">Active Controls for Selected Weapon</div>
+          <div id="active-binds-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- SUBTLE BOTTOM HOTKEY BAR                                              -->
+  <!-- ===================================================================== -->
+  <footer class="hide-in-compact fixed bottom-0 inset-x-0 z-20 border-t border-borderhud bg-slatebg/95 backdrop-blur-md px-4 py-1.5">
+    <div class="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+      <div class="flex items-center gap-3 sm:gap-5 flex-wrap">
+        <span><kbd class="px-1.5 py-0.5 rounded bg-panel border border-borderhud text-cyanHud">[</kbd>/<kbd class="px-1.5 py-0.5 rounded bg-panel border border-borderhud text-cyanHud">]</kbd> Aircraft</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-panel border border-borderhud text-cyanHud">1-4</kbd> / <kbd class="px-1.5 py-0.5 rounded bg-panel border border-borderhud text-cyanHud">←/→</kbd> Loadouts</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-panel border border-borderhud text-amberHud">Q</kbd>/<kbd class="px-1.5 py-0.5 rounded bg-panel border border-borderhud text-amberHud">E</kbd> / <kbd class="px-1.5 py-0.5 rounded bg-panel border border-borderhud text-amberHud">↑/↓</kbd> Weapons</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-panel border border-borderhud text-slate-200">A</kbd> Armory</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-panel border border-borderhud text-slate-200">O</kbd> Overlay</span>
+      </div>
+      <div class="hidden sm:block text-slate-500">LOCALSTORAGE AUTO-SAVE ACTIVE</div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- TEMPLATE EDITOR MODAL                                                 -->
+  <!-- ===================================================================== -->
+  <div id="modal-editor" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6">
+    <div class="hud-panel rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden border border-cyanHud/40">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-borderhud bg-panel2">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2 h-2 rounded-full bg-amberHud shadow-[0_0_8px_#ffb300]"></span>
+          <h3 class="font-display font-bold text-lg text-white tracking-wide">REUSABLE AIRCRAFT & LOADOUT TEMPLATE EDITOR</h3>
+        </div>
+        <button id="btn-close-editor" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slatebg transition">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Sidebar: Aircraft Profiles -->
+        <div class="lg:col-span-3 space-y-3 border-b lg:border-b-0 lg:border-r border-borderhud pb-4 lg:pb-0 lg:pr-4">
+          <div class="text-xs font-mono text-slate-400 uppercase tracking-wider">Aircraft Profiles</div>
+          <div id="editor-aircraft-list" class="space-y-1.5"></div>
+          <div class="pt-2 flex flex-col gap-1.5">
+            <button id="ed-add-aircraft" class="w-full py-1.5 px-3 rounded-lg bg-cyanHud/15 border border-cyanHud/50 text-cyanHud hover:bg-cyanHud/25 text-xs font-mono transition">+ New Blank Aircraft</button>
+            <button id="ed-dup-aircraft" class="w-full py-1.5 px-3 rounded-lg bg-panel border border-borderhud text-slate-200 hover:border-amberHud hover:text-amberHud text-xs font-mono transition">Duplicate Selected</button>
+            <button id="ed-del-aircraft" class="w-full py-1.5 px-3 rounded-lg bg-panel border border-borderhud text-crimsonHud/80 hover:border-crimsonHud hover:text-crimsonHud text-xs font-mono transition">Delete Selected</button>
+          </div>
+        </div>
+
+        <!-- Main Editor Form -->
+        <div class="lg:col-span-9 space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slatebg/60 p-3.5 rounded-lg border border-borderhud">
+            <div>
+              <label class="block text-[11px] font-mono text-slate-400 mb-1">Aircraft Name</label>
+              <input id="ed-ac-name" type="text" class="w-full bg-panel border border-borderhud rounded-lg px-3 py-1.5 text-sm text-white font-mono focus:outline-none focus:border-cyanHud">
+            </div>
+            <div>
+              <label class="block text-[11px] font-mono text-slate-400 mb-1">Mode / Theater Tag</label>
+              <input id="ed-ac-theater" type="text" class="w-full bg-panel border border-borderhud rounded-lg px-3 py-1.5 text-sm text-white font-mono focus:outline-none focus:border-cyanHud">
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 cursor-pointer bg-panel border border-borderhud rounded-lg px-3 py-1.5 w-full">
+                <input id="ed-ac-radar" type="checkbox" class="accent-cyanHud w-4 h-4">
+                <span class="text-xs font-mono text-slate-200">Has Airborne Radar</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Loadout Controls -->
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap" id="ed-loadout-tabs"></div>
+              <div class="flex items-center gap-1.5">
+                <button id="ed-add-loadout" class="px-2.5 py-1 rounded bg-cyanHud/15 border border-cyanHud/50 text-cyanHud text-xs font-mono hover:bg-cyanHud/25">+ Loadout</button>
+                <button id="ed-del-loadout" class="px-2.5 py-1 rounded bg-panel border border-borderhud text-crimsonHud text-xs font-mono hover:border-crimsonHud">Delete Loadout</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slatebg/60 p-3.5 rounded-lg border border-borderhud">
+              <div>
+                <label class="block text-[11px] font-mono text-slate-400 mb-1">Loadout Card Title</label>
+                <input id="ed-lo-title" type="text" class="w-full bg-panel border border-borderhud rounded-lg px-3 py-1.5 text-sm text-white font-mono focus:outline-none focus:border-cyanHud">
+              </div>
+              <div>
+                <label class="block text-[11px] font-mono text-slate-400 mb-1">Role Badge</label>
+                <input id="ed-lo-role" type="text" class="w-full bg-panel border border-borderhud rounded-lg px-3 py-1.5 text-sm text-amberHud font-mono focus:outline-none focus:border-amberHud">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-mono text-slate-400 mb-1">Pylons (comma-separated)</label>
+                <input id="ed-lo-pylons" type="text" class="w-full bg-panel border border-borderhud rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-cyanHud">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-mono text-slate-400 mb-1">Loadout Tactic Summary</label>
+                <input id="ed-lo-tactic" type="text" class="w-full bg-panel border border-borderhud rounded-lg px-3 py-1.5 text-xs text-slate-200 font-sans focus:outline-none focus:border-cyanHud">
+              </div>
+            </div>
+          </div>
+
+          <!-- Weapon Editor -->
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap" id="ed-weapon-tabs"></div>
+              <div class="flex items-center gap-1.5">
+                <button id="ed-add-weapon" class="px-2.5 py-1 rounded bg-amberHud/15 border border-amberHud/50 text-amberHud text-xs font-mono hover:bg-amberHud/25">+ Weapon</button>
+                <button id="ed-del-weapon" class="px-2.5 py-1 rounded bg-panel border border-borderhud text-crimsonHud text-xs font-mono hover:border-crimsonHud">Delete Weapon</button>
+              </div>
+            </div>
+
+            <div class="space-y-3 bg-slatebg/60 p-3.5 rounded-lg border border-borderhud">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-[11px] font-mono text-slate-400 mb-1">Weapon Name</label>
+                  <input id="ed-wp-name" type="text" class="w-full bg-panel border border-borderhud rounded-lg px-3 py-1.5 text-sm text-white font-mono focus:outline-none focus:border-cyanHud">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-mono text-slate-400 mb-1">Envelope / Range</label>
+                  <input id="ed-wp-envelope" type="text" class="w-full bg-panel border border-borderhud rounded-lg px-3 py-1.5 text-sm text-cyanHud font-mono focus:outline-none focus:border-cyanHud">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-mono text-slate-400 mb-1">Mass / Guidance</label>
+                  <input id="ed-wp-mass" type="text" class="w-full bg-panel border border-borderhud rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-cyanHud">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-mono text-slate-400 mb-1">Steps (one per line; wrap keys in [brackets] e.g. [M4], [MMB], [Num 2])</label>
+                <textarea id="ed-wp-steps" rows="4" class="w-full bg-panel border border-borderhud rounded-lg px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-cyanHud"></textarea>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-mono text-slate-400 mb-1">Nuclear Escalation Note</label>
+                <textarea id="ed-wp-note" rows="2" class="w-full bg-panel border border-borderhud rounded-lg px-3 py-2 text-xs text-slate-200 font-sans focus:outline-none focus:border-amberHud"></textarea>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <label class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">Active Keybinds for this Weapon</label>
+                  <button id="ed-add-bind" class="px-2 py-1 rounded bg-panel border border-borderhud hover:border-cyanHud text-cyanHud text-[11px] font-mono">+ Add Bind</button>
+                </div>
+                <div id="ed-wp-binds-list" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between px-5 py-3 border-t border-borderhud bg-panel2">
+        <span class="text-xs font-mono text-slate-400">All edits auto-save to browser localStorage.</span>
+        <button id="btn-save-close-editor" class="px-4 py-1.5 rounded-lg bg-cyanHud text-slatebg font-mono font-bold text-xs hover:bg-cyan-300 transition">Done & Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- IMPORT / EXPORT JSON MODAL                                            -->
+  <!-- ===================================================================== -->
+  <div id="modal-json" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6">
+    <div class="hud-panel rounded-xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden border border-cyanHud/40">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-borderhud bg-panel2">
+        <h3 class="font-display font-bold text-lg text-white tracking-wide">IMPORT / EXPORT TEMPLATE JSON</h3>
+        <button id="btn-close-json" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slatebg transition">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 space-y-3 overflow-y-auto">
+        <p class="text-xs text-slate-300">Backup or share your complete TAC-DECK aircraft profiles. Paste valid JSON below to import custom templates.</p>
+        <textarea id="json-textarea" rows="14" class="w-full bg-slatebg border border-borderhud rounded-lg p-3 text-xs font-mono text-cyanHud/90 focus:outline-none focus:border-cyanHud"></textarea>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-copy-json" class="px-3 py-1.5 rounded-lg bg-cyanHud/15 border border-cyanHud/50 text-cyanHud hover:bg-cyanHud/25 text-xs font-mono transition">Copy JSON</button>
+            <button id="btn-download-json" class="px-3 py-1.5 rounded-lg bg-panel border border-borderhud hover:border-cyanHud text-slate-200 text-xs font-mono transition">Download .json</button>
+            <button id="btn-import-json" class="px-3 py-1.5 rounded-lg bg-amberHud/15 border border-amberHud/50 text-amberHud hover:bg-amberHud/25 text-xs font-mono transition">Import Pasted JSON</button>
+          </div>
+          <button id="btn-reset-default" class="px-3 py-1.5 rounded-lg bg-panel border border-crimsonHud/50 text-crimsonHud hover:bg-crimsonHud/15 text-xs font-mono transition">Reset to Defaults</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION DATA & LOGIC                                              -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'tac_deck_wt_kneeboard_v2';
+
+    const HARDWARE_KEYS = [
+      { id: 'LMB', label: 'LMB (Cannon)' },
+      { id: 'RMB', label: 'RMB (Zoom)' },
+      { id: 'MMB', label: 'MMB (Sight Stab / SPI)' },
+      { id: 'M4', label: 'M4 (Fire Secondary)' },
+      { id: 'M5', label: 'M5 (Weapon Lock)' },
+      { id: 'CLUTCH', label: 'Clutch (Countermeasures)' },
+      { id: 'ALT+MMB', label: 'Alt + MMB (Clear SPI)', keys: ['K_ALT', 'MMB'] },
+      { id: 'ALT+X', label: 'Alt + X (Periodic CM)', keys: ['K_ALT', 'K_X'] },
+      { id: 'K_1', label: '1 (Switch Weapon)' },
+      { id: 'K_2', label: '2 (Ripple Qty)' },
+      { id: 'K_3', label: '3 (Exit Mode)' },
+      { id: 'K_R', label: 'R (Radar Lock)' },
+      { id: 'K_V', label: 'V (Targeting Pod)' },
+      { id: 'K_N', label: 'N (Thermals)' },
+      { id: 'K_L', label: 'L (Laser)' },
+      { id: 'K_B', label: 'B (Jettison)' },
+      { id: 'K_X', label: 'X (CM)' },
+      { id: 'K_ALT', label: 'Alt' },
+      { id: 'NUM_0', label: 'Num 0 (ACM/BVR)' },
+      { id: 'NUM_1', label: 'Num 1 (Radar On/Off)' },
+      { id: 'NUM_2', label: 'Num 2 (Radar Mode)' },
+      { id: 'NUM_3', label: 'Num 3 (Radar Range)' },
+      { id: 'NUM_4', label: 'Num 4 (Radar/IRST)' },
+      { id: 'NUM_5', label: 'Num 5 (TWS Target)' }
+    ];
+
+    // Helper to build weapon objects concisely
+    const W = (id, name, category, mass, guidance, envelope, steps, note, binds) => ({
+      id, name, category, mass, guidance, envelope, steps, note, binds
+    });
+
+    // =====================================================================
+    // COMPLETE JAS39C GRIPEN (UK) ARMORY (22 WEAPONS)
+    // =====================================================================
+    const JAS39C_ARMORY = [
+      W('j-gbu39', 'GBU-39/B (SDB I)', 'Guided Bombs', '633.3 kg (4x rack)', 'GNSS Glide Bomb', '15–35 km @ 4–7 km',
+        ['Press [1] to select GBU-39/B.', 'Press [2] to set Ripple Qty to 4–6.', 'Press [V] for LITENING II + [N] Thermals + [MMB] to lock SPI.', 'Align with CCRP line & HOLD [M4] to auto-drop salvo.'],
+        'Top Nuclear Escalation SEAD weapon. Small RCS + 4–6 bomb salvos overwhelm AI Pantsir/Buk interceptors. Clear SPI ([Alt+MMB]) and tap [M4] in CCIP for tank columns.',
+        [{ keyId: 'K_1', label: 'Select GBU-39', category: 'weapon' }, { keyId: 'K_2', label: 'Ripple 4-6', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'K_N', label: 'Thermals', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'M4', label: 'Hold Drop', category: 'fire' }]),
+
+      W('j-gbu64', 'GBU-64 JDAM-ER', 'Guided Bombs', '987 kg (2000 lb)', 'GNSS Extended-Range Glide', '20–35+ km Loft',
+        ['Press [1] to select GBU-64 JDAM-ER.', 'Press [V] + [N] + [MMB] to set SPI on depot or SAM.', 'Climb high, pitch up 20–30° to loft, HOLD [M4] to release in pairs.'],
+        'Fold-out glide wings give huge standoff range with a massive 2000 lb warhead. Drop in pairs against defended depots so one punches past AI SAMs.',
+        [{ keyId: 'K_1', label: 'Select GBU-64', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'M4', label: 'Hold Drop', category: 'fire' }]),
+
+      W('j-gbu62', 'GBU-62 JDAM-ER', 'Guided Bombs', '289.7 kg (500 lb)', 'GNSS Extended-Range Glide', '18–30 km Loft',
+        ['Press [1] to select GBU-62 JDAM-ER.', 'Set SPI in LITENING II ([V] -> [N] -> [MMB]).', 'Align with CCRP cue and HOLD [M4] to release fire-and-forget.'],
+        'Lightweight standoff glide bomb—keeps the Gripen agile while still letting you release outside SHORAD range.',
+        [{ keyId: 'K_1', label: 'Select GBU-62', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'M4', label: 'Hold Drop', category: 'fire' }]),
+
+      W('j-gbu31', 'GBU-31 JDAM', 'Guided Bombs', '893.6 kg (2000 lb)', 'GNSS Bomb (No Wings)', '8–14 km',
+        ['Press [1] to select GBU-31 JDAM.', 'Set SPI ([V] -> [MMB]) on static target.', 'Align with CCRP line and HOLD [M4] to drop.'],
+        'No glide wings means shorter range than GBU-64 JDAM-ER. Generally skip in favor of GBU-64 unless SAMs are already dead.',
+        [{ keyId: 'K_1', label: 'Select GBU-31', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'M4', label: 'Drop Bomb', category: 'fire' }]),
+
+      W('j-gbu38', 'GBU-38 JDAM', 'Guided Bombs', '253.1 kg (500 lb)', 'GNSS Bomb (No Wings)', '6–12 km',
+        ['Press [1] to select GBU-38 JDAM.', 'Set SPI ([V] -> [MMB]) or toss-bomb in CCIP.', 'HOLD [M4] on CCRP cue to release.'],
+        'Light toss-bombing GPS munition, but outclassed by the gliding GBU-62 JDAM-ER and 4-pack GBU-39/B.',
+        [{ keyId: 'K_1', label: 'Select GBU-38', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'M4', label: 'Drop Bomb', category: 'fire' }]),
+
+      W('j-gbu24', 'GBU-24 Paveway III', 'Guided Bombs', '1079.6 kg (2000 lb)', 'SALH Laser Guided', '10–18 km (Lase to Impact)',
+        ['Press [1] to select GBU-24 Paveway III.', 'Open LITENING II ([V] + [N]), lock moving target with [MMB].', 'Ensure Laser [L] is ON, HOLD [M4] to drop, and keep pod pointed until impact.'],
+        'Massive bunker-buster that can track moving targets, but staying on laser makes you vulnerable to active SAMs. Best once enemy AA is thinned out.',
+        [{ keyId: 'K_1', label: 'Select GBU-24', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'K_N', label: 'Thermals', category: 'target' }, { keyId: 'MMB', label: 'Track Target', category: 'target' }, { keyId: 'K_L', label: 'Laser On', category: 'target' }, { keyId: 'M4', label: 'Drop Bomb', category: 'fire' }]),
+
+      W('j-gbu10', 'GBU-10 Paveway II', 'Guided Bombs', '943.9 kg (2000 lb)', 'SALH Laser Guided', '8–14 km (Lase to Impact)',
+        ['Press [1] to select GBU-10.', 'Lock target in LITENING II ([V] -> [MMB]) and verify Laser [L] is active.', 'HOLD [M4] to drop and maintain line-of-sight until impact.'],
+        'Heavy 2000 lb laser-guided bomb. Requires continuous lasing; single heavy bombs are easily intercepted by active Pantsirs.',
+        [{ keyId: 'K_1', label: 'Select GBU-10', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'MMB', label: 'Track Target', category: 'target' }, { keyId: 'K_L', label: 'Laser On', category: 'target' }, { keyId: 'M4', label: 'Drop Bomb', category: 'fire' }]),
+
+      W('j-gbu16', 'GBU-16 Paveway II', 'Guided Bombs', '495.3 kg (1000 lb)', 'SALH Laser Guided', '8–14 km (Lase to Impact)',
+        ['Press [1] to select GBU-16.', 'Spot & track target in LITENING II ([V] -> [N] -> [MMB]).', 'Confirm Laser [L] ON, HOLD [M4] to drop, hold lase to impact.'],
+        'Balanced 1000 lb laser bomb for precision strikes once the SAM network is suppressed.',
+        [{ keyId: 'K_1', label: 'Select GBU-16', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'MMB', label: 'Track Target', category: 'target' }, { keyId: 'K_L', label: 'Laser On', category: 'target' }, { keyId: 'M4', label: 'Drop Bomb', category: 'fire' }]),
+
+      W('j-gbu12', 'GBU-12 Paveway II', 'Guided Bombs', '277.1 kg (500 lb)', 'SALH Laser Guided', '8–12 km (Lase to Impact)',
+        ['Press [1] to select GBU-12.', 'Track vehicle in LITENING II ([V] -> [N] -> [MMB]) with Laser [L] active.', 'HOLD [M4] to drop and keep laser steady until impact.'],
+        'Light precision laser bomb for picking off individual vehicles when air defenses are clear.',
+        [{ keyId: 'K_1', label: 'Select GBU-12', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'MMB', label: 'Track Target', category: 'target' }, { keyId: 'K_L', label: 'Laser On', category: 'target' }, { keyId: 'M4', label: 'Drop Bomb', category: 'fire' }]),
+
+      W('j-gbu49', 'GBU-49 Paveway II', 'Guided Bombs', '277.1 kg (500 lb)', 'Dual GNSS + SALH Laser', '10–16 km Dual-Mode',
+        ['Press [1] to select GBU-49.', 'Set SPI ([V] -> [MMB]) and HOLD [M4] for fire-and-forget GPS on static targets.', 'OR toggle Laser [L] ON to actively steer onto moving vehicles.'],
+        'Flexible dual-mode 500 lb bomb: drop fire-and-forget on static SAMs or lase moving convoys.',
+        [{ keyId: 'K_1', label: 'Select GBU-49', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'K_L', label: 'Optional Laser', category: 'target' }, { keyId: 'M4', label: 'Drop Bomb', category: 'fire' }]),
+
+      W('j-agm65g', 'AGM-65G Maverick', 'Missiles', '303.5 kg', 'IIR Thermal + 136 kg HE', '10–12+ km All-Weather',
+        ['Press [1] to select AGM-65G.', 'Press [V] for LITENING II, [N] Thermals, [RMB] Zoom, [MMB] to lock SPI.', 'Point nose within 10–12 km, press [M5] (wait for TRK/POINT).', 'Press [M4] to fire, pause 1s, [M5]+[M4] Double-Tap & turn cold.'],
+        'Massive 136 kg HE blast-frag warhead reliably overpressures Pantsirs & MBTs. All-weather thermal seeker makes it your #1 SPAA hunter.',
+        [{ keyId: 'K_1', label: 'Select AGM-65G', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'K_N', label: 'Thermals', category: 'target' }, { keyId: 'RMB', label: 'Pod Zoom', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'M5', label: 'Seeker Lock', category: 'fire' }, { keyId: 'M4', label: 'Fire Double-Tap', category: 'fire' }]),
+
+      W('j-agm65b', 'AGM-65B Maverick', 'Missiles', '210.5 kg', 'TV Optical + 57 kg HEAT', '6–8 km Daylight Only',
+        ['Press [1] to select AGM-65B.', 'Spot target in LITENING II ([V] -> [MMB]) and point nose within 6–8 km.', 'Press [M5] to lock TV contrast seeker, then [M4] to fire.'],
+        'Superseded by the AGM-65G. Struggles in clouds/night and its smaller HEAT warhead is less consistent than the 65G.',
+        [{ keyId: 'K_1', label: 'Select AGM-65B', category: 'weapon' }, { keyId: 'K_V', label: 'LITENING Pod', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'M5', label: 'TV Lock', category: 'fire' }, { keyId: 'M4', label: 'Fire AGM', category: 'fire' }]),
+
+      W('j-rb15f', 'RB 15F ASM', 'Missiles', '565 kg', 'Active Radar Sea-Skim', '15–25 km Pop-Up Salvo',
+        ['Skim water below fleet radar horizon until 15–25 km out.', 'Pop up & press [Num 2] to switch Radar to SEA mode.', 'Press [Num 5] to select ship + [R] to Hard Lock.', 'Press [M5] to spool + [M4] to ripple BOTH missiles, then dive cold.'],
+        'Single subsonic ASMs get shot down easily by ship CIWS/SAMs—always fire in pairs or coordinate with teammates.',
+        [{ keyId: 'K_1', label: 'Select RB 15F', category: 'weapon' }, { keyId: 'NUM_2', label: 'SEA Radar Mode', category: 'target' }, { keyId: 'NUM_5', label: 'Select Ship', category: 'target' }, { keyId: 'K_R', label: 'Hard Lock', category: 'fire' }, { keyId: 'M5', label: 'Spool Seeker', category: 'fire' }, { keyId: 'M4', label: 'Fire Salvo', category: 'fire' }]),
+
+      W('j-rdarter', 'R-Darter (Fox-3)', 'Missiles', '120 kg', 'ARH Active Radar AAM', 'Under 15 km Joust',
+        ['Press [Num 2] for TWS mode + [Num 3] for range.', 'Press [Num 5] to cycle TWS target + [R] to lock (or TWS launch).', 'Press [1] to select R-Darter, [M5] to spool, [M4] to fire under 15 km.', 'Notch 90° and defend immediately.'],
+        'Loses energy quickly in long-range BVR. Excels in low-altitude ambushes and sub-15 km jousts against enemy strikers and nuke carriers.',
+        [{ keyId: 'K_1', label: 'Select R-Darter', category: 'weapon' }, { keyId: 'NUM_1', label: 'Radar On/Off', category: 'target' }, { keyId: 'NUM_2', label: 'TWS Mode', category: 'target' }, { keyId: 'NUM_3', label: 'Range', category: 'target' }, { keyId: 'NUM_5', label: 'Cycle Target', category: 'target' }, { keyId: 'NUM_0', label: 'ACM/BVR', category: 'target' }, { keyId: 'K_R', label: 'Lock Radar', category: 'fire' }, { keyId: 'M5', label: 'Spool Fox-3', category: 'fire' }, { keyId: 'M4', label: 'Fire R-Darter', category: 'fire' }]),
+
+      W('j-aim9m', 'AIM-9M Sidewinder', 'Missiles', '84.5 kg', 'IRCCM All-Aspect IR', '3–4 km Side/Rear Aspect',
+        ['Press [1] to select AIM-9M (optional: [Num 4] for stealth IRST lock).', 'Press [M5] to spool IR seeker onto bandit.', 'Press [M4] to launch inside 3–4 km.', 'Tap [CLUTCH] for panic countermeasures if merged.'],
+        'Smokeless motor + IRCCM makes it lethal in side-aspect ambushes. Always carry on wingtips.',
+        [{ keyId: 'K_1', label: 'Select AIM-9M', category: 'weapon' }, { keyId: 'NUM_4', label: 'Stealth IRST', category: 'target' }, { keyId: 'M5', label: 'IR Lock', category: 'fire' }, { keyId: 'M4', label: 'Fire AIM-9M', category: 'fire' }, { keyId: 'CLUTCH', label: 'Countermeasures', category: 'fire' }]),
+
+      W('j-aim9l', 'AIM-9L Sidewinder', 'Missiles', '84.5 kg', 'All-Aspect IR AAM', '2.5–3.5 km',
+        ['Press [1] to select AIM-9L.', 'Press [M5] to lock target and [M4] to fire.'],
+        'Older seeker without IRCCM—easily flared compared to AIM-9M. Upgrade to 9M as soon as unlocked.',
+        [{ keyId: 'K_1', label: 'Select AIM-9L', category: 'weapon' }, { keyId: 'M5', label: 'IR Lock', category: 'fire' }, { keyId: 'M4', label: 'Fire AIM-9L', category: 'fire' }]),
+
+      W('j-mk83', '1000 lb LDGP Mk 83', 'Dumb Bombs', '446.8 kg', 'Unguided (CCIP/CCRP)', 'Low/Mid Pass',
+        ['Press [1] to select Mk 83 and [2] to set Ripple (supports S-Series).', 'Clear SPI ([Alt+MMB]) for CCIP pipper.', 'HOLD [M4] over target line to release.'],
+        'Solid unguided blast for undefended depots; set a 1.5s fuse delay for low passes.',
+        [{ keyId: 'K_1', label: 'Select Mk 83', category: 'weapon' }, { keyId: 'K_2', label: 'Ripple (S)', category: 'weapon' }, { keyId: 'ALT+MMB', label: 'Clear SPI', category: 'target' }, { keyId: 'M4', label: 'Hold Drop', category: 'fire' }]),
+
+      W('j-mk82', '500 lb LDGP Mk 82', 'Dumb Bombs', '481.8 kg (2x rack)', 'Unguided (CCIP/CCRP)', 'Low/Mid Pass',
+        ['Press [1] to select Mk 82 and [2] to set Ripple to S-Series.', 'Clear SPI ([Alt+MMB]) for CCIP.', 'HOLD [M4] to lay a bomb line.'],
+        'Standard 500 lb dumb bombs; use Snakeyes instead if flying tree-top level.',
+        [{ keyId: 'K_1', label: 'Select Mk 82', category: 'weapon' }, { keyId: 'K_2', label: 'Ripple (S)', category: 'weapon' }, { keyId: 'ALT+MMB', label: 'Clear SPI', category: 'target' }, { keyId: 'M4', label: 'Hold Drop', category: 'fire' }]),
+
+      W('j-snakeye', '500 lb Mk 82 Snakeye', 'Dumb Bombs', '508 kg (2x rack)', 'High-Drag Retarded', 'Tree-Top Column Pass',
+        ['Press [1] to select Mk 82 Snakeye.', 'Clear SPI ([Alt+MMB]) so HUD stays in CCIP.', 'Press [2] to cycle Ripple to S-Series.', 'Fly parallel down the tank column and HOLD [M4] to carpet-bomb.'],
+        'Pop-out drag fins slow the bombs down so you can carpet-bomb at deck level without splashing your own tail.',
+        [{ keyId: 'K_1', label: 'Select Snakeye', category: 'weapon' }, { keyId: 'K_2', label: 'Ripple S-Series', category: 'weapon' }, { keyId: 'ALT+MMB', label: 'Clear SPI', category: 'target' }, { keyId: 'M4', label: 'Hold Carpet-Drop', category: 'fire' }]),
+
+      W('j-litening', 'LITENING II Pod', 'Pods & Utility', 'Cheek Station', 'Thermal / Laser Pod', 'All-Range Recon',
+        ['Press [V] to enter Targeting Pod view.', 'Press [N] to toggle Thermals and [RMB] to zoom.', 'Press [MMB] to lock SPI onto SAMs/depots ([Alt+MMB] to clear).', 'Press [L] to toggle Laser Designator for Paveways.'],
+        'Mandatory on every strike preset—sits on a dedicated cheek pylon so it costs zero weapon stations.',
+        [{ keyId: 'K_V', label: 'Pod View', category: 'target' }, { keyId: 'K_N', label: 'Thermals', category: 'target' }, { keyId: 'RMB', label: 'Zoom', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'ALT+MMB', label: 'Clear SPI', category: 'target' }, { keyId: 'K_L', label: 'Laser Toggle', category: 'target' }]),
+
+      W('j-bol', 'Countermeasures (BOL)', 'Pods & Utility', '12 kg (160x CM)', 'Chaff / Flare Dispenser', 'Defensive Survival',
+        ['Tap [CLUTCH] for instant flare/chaff dump.', 'Press [Alt+X] to toggle steady Periodic release in hot SAM zones.'],
+        'Run Mixed or Chaff-heavy priority in Nuclear Escalation to defeat radar SAMs and Fox-3s.',
+        [{ keyId: 'CLUTCH', label: 'Panic Dump', category: 'fire' }, { keyId: 'ALT+X', label: 'Periodic BOL', category: 'weapon' }]),
+
+      W('j-tank', '1100L Drop Tank', 'Pods & Utility', '145 kg empty', 'Centerline Fuel Tank', 'Extended Afterburner',
+        ['Burn full afterburner early to climb for standoff GBU-39 drops.', 'Press [B] to jettison empty tank before dogfighting.'],
+        'Essential for Nuclear Escalation—lets you climb high and fast without running dry.',
+        [{ keyId: 'K_B', label: 'Jettison Tank', category: 'weapon' }])
+    ];
+
+    // =====================================================================
+    // COMPLETE HARRIER GR.7 (UK) ARMORY (20 WEAPONS)
+    // =====================================================================
+    const HARRIER_ARMORY = [
+      W('h-agm65g', 'AGM-65G Maverick', 'Missiles', '303.5 kg', 'IIR Thermal + 136 kg HE', '10–12 km Pop-Up',
+        ['Terrain-mask low, pop up 10–12 km out, press [1] for AGM-65G.', 'Press [V] for TIALD Pod, [N] Thermals, [RMB] Zoom, [MMB] SPI.', 'Press [M5] (wait for TRK/POINT lock) then [M4] to fire.', 'Double-tap ([M5] -> [M4]) active SAMs and drop behind hills.'],
+        'Top pick for Harrier GR.7 Nuclear Escalation SEAD & SPAA hunting. 136 kg HE warhead one-shots Pantsirs and MBTs.',
+        [{ keyId: 'K_1', label: 'Select AGM-65G', category: 'weapon' }, { keyId: 'K_V', label: 'TIALD Pod', category: 'target' }, { keyId: 'K_N', label: 'Thermals', category: 'target' }, { keyId: 'RMB', label: 'Zoom', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'M5', label: 'Seeker Lock', category: 'fire' }, { keyId: 'M4', label: 'Fire Double-Tap', category: 'fire' }]),
+
+      W('h-agm65d', 'AGM-65D Maverick', 'Missiles', '226.8 kg', 'IIR Thermal + 57 kg HEAT', '10–12 km All-Weather',
+        ['Press [1] to select AGM-65D.', 'Spot in TIALD ([V] -> [N] -> [MMB]).', 'Press [M5] to lock thermal seeker and [M4] to fire.'],
+        'Lighter than AGM-65G with the same thermal lock range, but smaller HEAT warhead has less overpressure splash.',
+        [{ keyId: 'K_1', label: 'Select AGM-65D', category: 'weapon' }, { keyId: 'K_V', label: 'TIALD Pod', category: 'target' }, { keyId: 'K_N', label: 'Thermals', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'M5', label: 'Seeker Lock', category: 'fire' }, { keyId: 'M4', label: 'Fire AGM', category: 'fire' }]),
+
+      W('h-agm65e', 'AGM-65E Maverick', 'Missiles', '291.2 kg', 'SALH Laser + 136 kg HE', '8–12 km (Lase to Impact)',
+        ['Press [1] to select AGM-65E.', 'Lock target in TIALD ([V] -> [N] -> [MMB]) and turn Laser [L] ON.', 'Press [M5] to lock laser spot, [M4] to fire, and keep lasing until impact.'],
+        'Risky against active SAMs since you cannot immediately dive behind terrain while lasing. Prefer AGM-65G.',
+        [{ keyId: 'K_1', label: 'Select AGM-65E', category: 'weapon' }, { keyId: 'K_V', label: 'TIALD Pod', category: 'target' }, { keyId: 'MMB', label: 'Track Target', category: 'target' }, { keyId: 'K_L', label: 'Laser On', category: 'target' }, { keyId: 'M5', label: 'Laser Lock', category: 'fire' }, { keyId: 'M4', label: 'Fire AGM', category: 'fire' }]),
+
+      W('h-epw2', 'Enhanced Paveway II (1000 lb)', 'Guided Bombs', '546.5 kg', 'Dual GNSS/GPS + SALH Laser', '12–20 km Loft / Dual',
+        ['Press [1] to select Enhanced Paveway II.', 'Spot depot/SAM in TIALD ([V] -> [N] -> [MMB]) to set SPI.', 'Align CCRP & HOLD [M4] for fire-and-forget GPS drop.', 'OR flip Laser [L] ON to actively steer onto moving vehicles.'],
+        'Best Harrier bomb for Nuclear Escalation: fire-and-forget GPS lets you drop and immediately dive cold.',
+        [{ keyId: 'K_1', label: 'Select EPW II', category: 'weapon' }, { keyId: 'K_V', label: 'TIALD Pod', category: 'target' }, { keyId: 'K_N', label: 'Thermals', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'K_L', label: 'Optional Laser', category: 'target' }, { keyId: 'M4', label: 'Hold Drop', category: 'fire' }]),
+
+      W('h-gbu24', 'GBU-24 Paveway III', 'Guided Bombs', '1079.6 kg', 'SALH Laser Guided', '10–16 km (Lase to Impact)',
+        ['Press [1] to select GBU-24.', 'Track target in TIALD ([V] -> [N] -> [MMB]) with Laser [L] ON.', 'HOLD [M4] to release and hold laser steady until impact.'],
+        'Massive 2000 lb bunker-buster, but heavy on the Harrier and requires continuous lasing.',
+        [{ keyId: 'K_1', label: 'Select GBU-24', category: 'weapon' }, { keyId: 'K_V', label: 'TIALD Pod', category: 'target' }, { keyId: 'MMB', label: 'Track Target', category: 'target' }, { keyId: 'K_L', label: 'Laser On', category: 'target' }, { keyId: 'M4', label: 'Drop Bomb', category: 'fire' }]),
+
+      W('h-pw2', 'Paveway II (1000 lb)', 'Guided Bombs', '546.5 kg', 'SALH Laser Guided', '8–14 km (Lase to Impact)',
+        ['Press [1] to select Paveway II.', 'Track in TIALD ([V] -> [MMB]) with Laser [L] ON.', 'HOLD [M4] to drop and lase to impact.'],
+        'Laser-only version of the 1000 lb bomb—always take Enhanced Paveway II instead once unlocked.',
+        [{ keyId: 'K_1', label: 'Select PW II', category: 'weapon' }, { keyId: 'K_V', label: 'TIALD Pod', category: 'target' }, { keyId: 'MMB', label: 'Track Target', category: 'target' }, { keyId: 'K_L', label: 'Laser On', category: 'target' }, { keyId: 'M4', label: 'Drop Bomb', category: 'fire' }]),
+
+      W('h-gbu12', 'GBU-12 Paveway II', 'Guided Bombs', '277.1 kg', 'SALH Laser Guided', '8–12 km (Lase to Impact)',
+        ['Press [1] to select GBU-12.', 'Track target in TIALD ([V] -> [N] -> [MMB]) + Laser [L] ON.', 'HOLD [M4] to release and maintain lase.'],
+        'Light 500 lb precision laser bomb for clean-up when enemy SAMs are suppressed.',
+        [{ keyId: 'K_1', label: 'Select GBU-12', category: 'weapon' }, { keyId: 'K_V', label: 'TIALD Pod', category: 'target' }, { keyId: 'MMB', label: 'Track Target', category: 'target' }, { keyId: 'K_L', label: 'Laser On', category: 'target' }, { keyId: 'M4', label: 'Drop Bomb', category: 'fire' }]),
+
+      W('h-mk13-ret', '1000 lb Mk.13 No.117', 'Dumb Bombs & Rockets', '486 kg', 'High-Drag Retarded Bomb', 'Deck-Level S-Series',
+        ['Press [1] to select Mk.13 No.117 Retarded Bombs.', 'Clear SPI ([Alt+MMB]) to stay in CCIP.', 'Press [2] to set Ripple to S-Series.', 'Hug the deck down the tank column and HOLD [M4] to carpet-bomb.'],
+        'Built specifically for deck-level Nuclear Escalation column-busting without blowing your own tail off.',
+        [{ keyId: 'K_1', label: 'Select Mk.13 Ret', category: 'weapon' }, { keyId: 'K_2', label: 'Ripple S-Series', category: 'weapon' }, { keyId: 'ALT+MMB', label: 'Clear SPI', category: 'target' }, { keyId: 'M4', label: 'Hold Carpet-Drop', category: 'fire' }]),
+
+      W('h-mk13', '1000 lb H.E. M.C. Mk.13', 'Dumb Bombs & Rockets', '486 kg', 'Unguided (CCIP/CCRP)', 'Low/Mid Pass',
+        ['Press [1] to select Mk.13 and [2] for S-Series ripple.', 'Clear SPI ([Alt+MMB]) for CCIP and HOLD [M4] over target.'],
+        'Standard 1000 lb unguided bomb; use a 1.5–2s fuse delay on low passes.',
+        [{ keyId: 'K_1', label: 'Select Mk.13', category: 'weapon' }, { keyId: 'K_2', label: 'Ripple S-Series', category: 'weapon' }, { keyId: 'ALT+MMB', label: 'Clear SPI', category: 'target' }, { keyId: 'M4', label: 'Hold Drop', category: 'fire' }]),
+
+      W('h-no118', '540 lb Mk.1 No.118', 'Dumb Bombs & Rockets', '295 kg', 'Unguided (CCIP/CCRP)', 'Low/Mid Pass',
+        ['Press [1] to select No.118 and [2] for S-Series ripple.', 'Clear SPI ([Alt+MMB]) and HOLD [M4] in CCIP.'],
+        'Mid-weight British unguided bomb for fast low-drag passes.',
+        [{ keyId: 'K_1', label: 'Select No.118', category: 'weapon' }, { keyId: 'K_2', label: 'Ripple S-Series', category: 'weapon' }, { keyId: 'ALT+MMB', label: 'Clear SPI', category: 'target' }, { keyId: 'M4', label: 'Hold Drop', category: 'fire' }]),
+
+      W('h-mkm2', '540 lb Mk.M2', 'Dumb Bombs & Rockets', '254.9 kg', 'Unguided Bomb', 'Low/Mid Pass',
+        ['Press [1] to select Mk.M2 and [2] for Ripple.', 'Drop in CCIP with [M4].'],
+        'Light unguided bomb; good for keeping Harrier thrust-to-weight high.',
+        [{ keyId: 'K_1', label: 'Select Mk.M2', category: 'weapon' }, { keyId: 'K_2', label: 'Ripple Qty', category: 'weapon' }, { keyId: 'M4', label: 'Drop Bomb', category: 'fire' }]),
+
+      W('h-bl755', 'BL755 Cluster Munition', 'Dumb Bombs & Rockets', '272 kg', 'Cluster / Anti-Armor', 'Low-Alt CCIP Spread',
+        ['Press [1] to select BL755.', 'Clear SPI ([Alt+MMB]) and fly low over convoys/soft targets.', 'Press [M4] when CCIP pipper leads the column.'],
+        'Spreads submunitions over soft-skinned vehicles, radar trucks, and light armor.',
+        [{ keyId: 'K_1', label: 'Select BL755', category: 'weapon' }, { keyId: 'ALT+MMB', label: 'Clear SPI', category: 'target' }, { keyId: 'M4', label: 'Drop Cluster', category: 'fire' }]),
+
+      W('h-crv7', '19x 70mm CRV7 M247', 'Dumb Bombs & Rockets', '263.9 kg', 'High-Velocity Rockets', '2–4 km CCIP Strafe',
+        ['Press [1] to select CRV7 rockets and [2] for S-Series ripple.', 'Place CCIP rocket pipper on target and HOLD [M4].'],
+        'Blistering velocity makes aiming easy in CCIP—and can even act as emergency IR flare decoys.',
+        [{ keyId: 'K_1', label: 'Select CRV7', category: 'weapon' }, { keyId: 'K_2', label: 'Ripple S-Series', category: 'weapon' }, { keyId: 'M4', label: 'Fire Salvo', category: 'fire' }]),
+
+      W('h-sneb', '18x Type 23 SNEB', 'Dumb Bombs & Rockets', '183.9 kg', 'Unguided Rockets', '1.5–3 km CCIP Strafe',
+        ['Press [1] to select SNEB rockets and [2] for Ripple.', 'Aim CCIP pipper and HOLD [M4] to saturate target.'],
+        'Lighter rocket pod than CRV7, useful for soft-target cleanup.',
+        [{ keyId: 'K_1', label: 'Select SNEB', category: 'weapon' }, { keyId: 'K_2', label: 'Ripple S-Series', category: 'weapon' }, { keyId: 'M4', label: 'Fire Rockets', category: 'fire' }]),
+
+      W('h-aim9m', 'AIM-9M Sidewinder', 'Missiles', '84.5 kg', 'IRCCM All-Aspect IR', '3–4 km Ambush',
+        ['Press [1] to select AIM-9M.', 'Press [M5] to spool IR seeker onto enemy striker.', 'Press [M4] to fire inside 3–4 km.', 'Use [CLUTCH] / [Alt+X] with MAW to shrug off return fire.'],
+        'Smokeless motor + IRCCM makes the Harrier GR.7 a nasty low-altitude ambush hunter.',
+        [{ keyId: 'K_1', label: 'Select AIM-9M', category: 'weapon' }, { keyId: 'M5', label: 'IR Lock', category: 'fire' }, { keyId: 'M4', label: 'Fire AIM-9M', category: 'fire' }, { keyId: 'CLUTCH', label: 'Countermeasures', category: 'fire' }, { keyId: 'ALT+X', label: 'Periodic CM', category: 'weapon' }]),
+
+      W('h-aim9l', 'AIM-9L Sidewinder', 'Missiles', '84.5 kg', 'All-Aspect IR AAM', '2.5–3.5 km',
+        ['Press [1] to select AIM-9L.', 'Press [M5] to lock and [M4] to fire.'],
+        'Secondary IR missile—swap to AIM-9M as soon as available.',
+        [{ keyId: 'K_1', label: 'Select AIM-9L', category: 'weapon' }, { keyId: 'M5', label: 'IR Lock', category: 'fire' }, { keyId: 'M4', label: 'Fire AIM-9L', category: 'fire' }]),
+
+      W('h-tiald', 'TIALD Targeting Pod', 'Pods & Utility', '120 kg', 'Thermal & Laser Pod', 'All-Range Recon',
+        ['Press [V] to open TIALD Pod view.', 'Press [N] for Thermals and [RMB] to zoom.', 'Press [MMB] to lock SPI ([Alt+MMB] to clear) and [L] for Laser.'],
+        'Your eyes in the Harrier GR.7—essential for spotting SAMs from behind hills since you have no airborne radar.',
+        [{ keyId: 'K_V', label: 'TIALD View', category: 'target' }, { keyId: 'K_N', label: 'Thermals', category: 'target' }, { keyId: 'RMB', label: 'Zoom', category: 'target' }, { keyId: 'MMB', label: 'Lock SPI', category: 'target' }, { keyId: 'ALT+MMB', label: 'Clear SPI', category: 'target' }, { keyId: 'K_L', label: 'Laser Toggle', category: 'target' }]),
+
+      W('h-bol', 'Countermeasures (BOL)', 'Pods & Utility', '39.4 kg (160x CM)', 'Chaff / Flare Rail', '700+ Total CM',
+        ['Tap [CLUTCH] for manual dump.', 'Press [Alt+X] for steady Periodic release alongside Harrier MAW.'],
+        'Combined with the Harrier GR.7 built-in MAW, BOL pods let you survive insane amounts of missile spam.',
+        [{ keyId: 'CLUTCH', label: 'Panic Dump', category: 'fire' }, { keyId: 'ALT+X', label: 'Periodic BOL', category: 'weapon' }]),
+
+      W('h-chaff', '216x Large Caliber Chaff', 'Pods & Utility', '216.1 kg', 'Heavy Radar-Defeat Pod', 'SAM / Fox-3 Defense',
+        ['Tap [CLUTCH] while notching radar SAMs or Fox-3s.', 'Press [Alt+X] for continuous chaff trail in hot zones.'],
+        'Massive chaff reserve for surviving radar-heavy Nuclear Escalation airspace.',
+        [{ keyId: 'CLUTCH', label: 'Chaff Dump', category: 'fire' }, { keyId: 'ALT+X', label: 'Periodic Chaff', category: 'weapon' }]),
+
+      W('h-aden', '25 mm ADEN 25 Pods', 'Pods & Utility', '151.9 kg', 'Twin 25mm Ventral Guns', '0.5–1.5 km Strafe/Head-On',
+        ['Aim cannon pipper in 3rd-person or cockpit.', 'Press [LMB] to fire twin 25mm ADEN cannons.'],
+        'Lethal in head-ons and light-target strafing; pair with 45% VTOL nozzle vectoring in emergency 1v1 turns.',
+        [{ keyId: 'LMB', label: 'Fire ADEN 25', category: 'fire' }, { keyId: 'RMB', label: 'Zoom Aim', category: 'target' }])
+    ];
+
+    const findW = (arr, id) => JSON.parse(JSON.stringify(arr.find(w => w.id === id)));
+
+    const DEFAULT_DATA = {
+      aircrafts: [
+        {
+          id: 'jas39c-uk',
+          name: 'JAS39C GRIPEN (UK)',
+          theater: 'NUCLEAR ESCALATION // UK',
+          hasRadar: true,
+          armory: JAS39C_ARMORY,
+          loadouts: [
+            {
+              id: 'j-lo-1',
+              title: '1. SEAD & DEPOT SATURATION',
+              roleBadge: 'PRIMARY STRIKE',
+              pylons: ['4x GBU-39/B (16 SDBs)', '2x AIM-9M (Wingtips)', '1100L Drop Tank', 'LITENING II Pod'],
+              tactic: 'Climb high with drop tank, ripple-drop 4–6 GBU-39s per SAM site via CCRP SPI to overwhelm AI interceptors.',
+              weapons: [findW(JAS39C_ARMORY, 'j-gbu39'), findW(JAS39C_ARMORY, 'j-aim9m'), findW(JAS39C_ARMORY, 'j-litening'), findW(JAS39C_ARMORY, 'j-tank')]
+            },
+            {
+              id: 'j-lo-2',
+              title: '2. MULTI-ROLE / SPAA HUNTER',
+              roleBadge: 'FLEX CAS',
+              pylons: ['2x AGM-65G (IIR Thermal)', '2x GBU-39/B (8 SDBs)', '2x BOL + AIM-9M', '2x AIM-9M (Wingtips)', 'LITENING II + 1100L Tank'],
+              tactic: 'Double-tap active SPAAs with AGM-65Gs from 10+ km, saturate static SAMs with GBU-39s, BOL pods for defensive notching.',
+              weapons: [findW(JAS39C_ARMORY, 'j-agm65g'), findW(JAS39C_ARMORY, 'j-gbu39'), findW(JAS39C_ARMORY, 'j-aim9m'), findW(JAS39C_ARMORY, 'j-bol')]
+            },
+            {
+              id: 'j-lo-3',
+              title: '3. PURE CAP / NUKE INTERCEPTOR',
+              roleBadge: 'AIR SUPERIORITY',
+              pylons: ['4x R-Darter (or 2x + 2x BOL+9M)', '2x AIM-9M (Wingtips)', '1100L Drop Tank', 'No Pod'],
+              tactic: 'Terrain-mask low, ambush enemy strikers/nuke carriers, launch R-Darters inside 15 km via TWS.',
+              weapons: [findW(JAS39C_ARMORY, 'j-rdarter'), findW(JAS39C_ARMORY, 'j-aim9m'), findW(JAS39C_ARMORY, 'j-bol'), findW(JAS39C_ARMORY, 'j-tank')]
+            },
+            {
+              id: 'j-lo-4',
+              title: '4. ANTI-SHIP / HEAVY STRIKE',
+              roleBadge: 'NAVAL / STANDOFF',
+              pylons: ['2x RB 15F ASM (or 2x GBU-64 JDAM-ER)', '2x BOL + AIM-9M', '2x AIM-9M (Wingtips)', '1100L Tank'],
+              tactic: 'Skim water to 15–25 km, pop up for SEA radar lock (Num 2 -> Num 5 -> R), ripple both RB 15Fs and dive cold.',
+              weapons: [findW(JAS39C_ARMORY, 'j-rb15f'), findW(JAS39C_ARMORY, 'j-gbu64'), findW(JAS39C_ARMORY, 'j-aim9m'), findW(JAS39C_ARMORY, 'j-bol')]
+            }
+          ]
+        },
+        {
+          id: 'harrier-gr7-uk',
+          name: 'HARRIER GR.7 (UK)',
+          theater: 'NUCLEAR ESCALATION // UK',
+          hasRadar: false,
+          armory: HARRIER_ARMORY,
+          loadouts: [
+            {
+              id: 'h-lo-1',
+              title: '1. SEAD & SPAA HUNTER',
+              roleBadge: 'PRIMARY STRIKE',
+              pylons: ['4x AGM-65G (IIR Thermal HE)', '2x BOL + AIM-9M', '2x AIM-9M', 'TIALD Pod', '2x 25mm ADEN 25'],
+              tactic: 'Terrain-mask using MAW + BOL flares/chaff, pop up 10–12 km out, spot SAMs in TIALD thermals (V->N->MMB), double-tap AGM-65Gs (M5->M4) and drop behind hills.',
+              weapons: [findW(HARRIER_ARMORY, 'h-agm65g'), findW(HARRIER_ARMORY, 'h-aim9m'), findW(HARRIER_ARMORY, 'h-tiald'), findW(HARRIER_ARMORY, 'h-bol')]
+            },
+            {
+              id: 'h-lo-2',
+              title: '2. DUAL-MODE DEPOT STRIKE',
+              roleBadge: 'STANDOFF PRECISION',
+              pylons: ['4x Enhanced Paveway II (1000 lb GNSS+Laser)', '2x BOL + AIM-9M', '2x AIM-9M', 'TIALD Pod'],
+              tactic: 'Climb or loft from standoff range using Enhanced Paveway II GPS fire-and-forget against depots/static SAMs, or flip Laser (L) on to track movers.',
+              weapons: [findW(HARRIER_ARMORY, 'h-epw2'), findW(HARRIER_ARMORY, 'h-aim9m'), findW(HARRIER_ARMORY, 'h-tiald'), findW(HARRIER_ARMORY, 'h-bol')]
+            },
+            {
+              id: 'h-lo-3',
+              title: '3. DECK-LEVEL COLUMN BUSTER',
+              roleBadge: 'LOW-ALT CAS',
+              pylons: ['4x 1000 lb Mk.13 No.117 Retarded', '2x 19x CRV7 M247 Rockets', '2x BOL + AIM-9M', '2x 25mm ADEN 25'],
+              tactic: 'Hug the deck below radar, clear SPI (Alt+MMB), set Ripple (2) to S-Series, hold M4 to carpet-bomb tank columns, clean up with CRV7 rockets.',
+              weapons: [findW(HARRIER_ARMORY, 'h-mk13-ret'), findW(HARRIER_ARMORY, 'h-crv7'), findW(HARRIER_ARMORY, 'h-aden'), findW(HARRIER_ARMORY, 'h-aim9m')]
+            },
+            {
+              id: 'h-lo-4',
+              title: '4. DEFENSIVE CAP / COUNTER-STRIKE',
+              roleBadge: 'AMBUSH / SURVIVABILITY',
+              pylons: ['4x AIM-9M (2x on BOL rails)', '2x 160x BOL Pods (or 216x Chaff)', '2x 25mm ADEN 25 Cannons'],
+              tactic: 'Stay low, use MAW + 700+ countermeasures (Alt+X periodic) to shrug off missiles, ambush distracted strikers with smokeless AIM-9Ms, and use 45% VTOL vectoring in emergency 1v1s.',
+              weapons: [findW(HARRIER_ARMORY, 'h-aim9m'), findW(HARRIER_ARMORY, 'h-bol'), findW(HARRIER_ARMORY, 'h-chaff'), findW(HARRIER_ARMORY, 'h-aden')]
+            }
+          ]
+        }
+      ]
+    };
+
+    // =====================================================================
+    // APPLICATION STATE
+    // =====================================================================
+    let state = {
+      data: null,
+      aircraftIdx: 0,
+      loadoutIdx: 0,
+      weaponIdx: 0,
+      viewMode: 'loadouts', // 'loadouts' | 'armory'
+      armoryCategory: 'All',
+      armoryWeaponIdx: 0,
+      compactMode: false,
+      edAcIdx: 0,
+      edLoIdx: 0,
+      edWpIdx: 0,
+      resetArmed: false
+    };
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.aircrafts) && parsed.aircrafts.length > 0) {
+            state.data = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('LocalStorage load failed:', e);
+      }
+      state.data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+      } catch (e) {
+        showToast('Could not save to localStorage', 'crimson');
+      }
+    }
+
+    function showToast(msg, type = 'cyan') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        cyan: 'border-cyanHud text-cyanHud bg-slatebg/95',
+        amber: 'border-amberHud text-amberHud bg-slatebg/95',
+        crimson: 'border-crimsonHud text-crimsonHud bg-slatebg/95'
+      };
+      el.className = `pointer-events-auto px-3.5 py-2 rounded-lg border text-xs font-mono shadow-lg transition-all duration-300 ${styles[type] || styles.cyan}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 260);
+      }, 2200);
+    }
+
+    function getCurrentAircraft() {
+      if (state.aircraftIdx >= state.data.aircrafts.length) state.aircraftIdx = 0;
+      return state.data.aircrafts[state.aircraftIdx];
+    }
+
+    function getCurrentLoadout() {
+      const ac = getCurrentAircraft();
+      if (!ac.loadouts || !ac.loadouts.length) return null;
+      if (state.loadoutIdx >= ac.loadouts.length) state.loadoutIdx = 0;
+      return ac.loadouts[state.loadoutIdx];
+    }
+
+    function getFilteredArmory() {
+      const ac = getCurrentAircraft();
+      const armory = ac.armory || [];
+      if (state.armoryCategory === 'All') return armory;
+      return armory.filter(w => w.category === state.armoryCategory);
+    }
+
+    function getActiveWeapon() {
+      if (state.viewMode === 'armory') {
+        const list = getFilteredArmory();
+        if (!list.length) return null;
+        if (state.armoryWeaponIdx >= list.length) state.armoryWeaponIdx = 0;
+        return list[state.armoryWeaponIdx];
+      } else {
+        const lo = getCurrentLoadout();
+        if (!lo || !lo.weapons.length) return null;
+        if (state.weaponIdx >= lo.weapons.length) state.weaponIdx = 0;
+        return lo.weapons[state.weaponIdx];
+      }
+    }
+
+    function formatStepHtml(text) {
+      const escaped = (text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return escaped.replace(/\[([^\]]+)\]/g, (_, key) => {
+        const k = key.toUpperCase();
+        let cls = 'bg-cyanHud/15 border-cyanHud/50 text-cyanHud';
+        if (['M4', 'M5', 'R', 'LMB', 'CLUTCH'].includes(k)) {
+          cls = 'bg-crimsonHud/15 border-crimsonHud/50 text-crimsonHud';
+        } else if (['1', '2', '3', 'B', 'ALT+X'].includes(k)) {
+          cls = 'bg-amberHud/15 border-amberHud/50 text-amberHud';
+        }
+        return `<kbd class="inline-block px-1.5 py-0.5 mx-0.5 rounded border font-mono text-[11px] font-bold leading-none ${cls}">${key}</kbd>`;
+      });
+    }
+
+    // =====================================================================
+    // MAIN RENDER
+    // =====================================================================
+    function render() {
+      const ac = getCurrentAircraft();
+      const lo = getCurrentLoadout();
+
+      // 1. Aircraft Switcher Pills
+      const pillsEl = document.getElementById('aircraft-pills');
+      pillsEl.innerHTML = '';
+      state.data.aircrafts.forEach((a, i) => {
+        const active = i === state.aircraftIdx;
+        const btn = document.createElement('button');
+        btn.className = `px-3 py-1 rounded-lg border text-xs font-mono font-bold transition whitespace-nowrap ${
+          active ? 'hud-glow-cyan' : 'bg-panel border-borderhud text-slate-400 hover:text-slate-100 hover:border-slate-500'
+        }`;
+        btn.textContent = a.name;
+        btn.onclick = () => {
+          state.aircraftIdx = i;
+          state.loadoutIdx = 0;
+          state.weaponIdx = 0;
+          state.armoryCategory = 'All';
+          state.armoryWeaponIdx = 0;
+          render();
+        };
+        pillsEl.appendChild(btn);
+      });
+
+      // 2. View Mode Buttons
+      const btnLo = document.getElementById('btn-mode-loadouts');
+      const btnAr = document.getElementById('btn-mode-armory');
+      if (state.viewMode === 'loadouts') {
+        btnLo.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-cyanHud/20 text-cyanHud border border-cyanHud/50 transition';
+        btnAr.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition';
+      } else {
+        btnAr.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-amberHud/20 text-amberHud border border-amberHud/50 transition';
+        btnLo.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition';
+      }
+
+      document.getElementById('aircraft-theater-badge').textContent = ac.theater || ac.name;
+
+      // 3. Toggle Loadouts vs Armory sections
+      const isLoadouts = state.viewMode === 'loadouts';
+      document.getElementById('loadout-nav-strip').classList.toggle('hidden', !isLoadouts);
+      document.getElementById('section-loadout-header').classList.toggle('hidden', !isLoadouts);
+      document.getElementById('section-armory-bar').classList.toggle('hidden', isLoadouts);
+
+      if (isLoadouts) {
+        // Loadout Tabs
+        const tabsEl = document.getElementById('loadout-tabs');
+        tabsEl.innerHTML = '';
+        (ac.loadouts || []).forEach((l, i) => {
+          const active = i === state.loadoutIdx;
+          const btn = document.createElement('button');
+          btn.className = `flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono transition whitespace-nowrap ${
+            active ? 'hud-glow-cyan font-bold' : 'bg-panel border-borderhud text-slate-400 hover:text-slate-100 hover:border-slate-500'
+          }`;
+          const shortTitle = l.title.replace(/^\d+\.\s*/, '');
+          btn.innerHTML = `<span class="px-1 rounded text-[10px] ${active ? 'bg-cyanHud text-slatebg' : 'bg-slatebg text-slate-400'}">${i + 1}</span><span>${shortTitle}</span>`;
+          btn.onclick = () => {
+            state.loadoutIdx = i;
+            state.weaponIdx = 0;
+            render();
+          };
+          tabsEl.appendChild(btn);
+        });
+
+        if (lo) {
+          document.getElementById('loadout-index-badge').textContent = `CARD 0${state.loadoutIdx + 1}`;
+          document.getElementById('loadout-title').textContent = lo.title;
+          document.getElementById('loadout-role-badge').textContent = lo.roleBadge || 'TACTICAL';
+          document.getElementById('loadout-tactic-text').textContent = lo.tactic || '';
+
+          const pylonEl = document.getElementById('pylon-list');
+          pylonEl.innerHTML = '';
+          (lo.pylons || []).forEach(p => {
+            const chip = document.createElement('span');
+            chip.className = 'px-2 py-0.5 rounded-md bg-slatebg border border-borderhud text-xs font-mono text-slate-200';
+            chip.textContent = p;
+            pylonEl.appendChild(chip);
+          });
+
+          const wpStrip = document.getElementById('weapon-selector-strip');
+          wpStrip.innerHTML = '';
+          (lo.weapons || []).forEach((w, i) => {
+            const active = i === state.weaponIdx;
+            const btn = document.createElement('button');
+            btn.className = `px-2.5 py-1 rounded-lg border text-xs font-mono transition ${
+              active ? 'hud-glow-amber font-bold' : 'bg-slatebg border-borderhud text-slate-400 hover:text-slate-100 hover:border-slate-500'
+            }`;
+            btn.textContent = w.name;
+            btn.onclick = () => {
+              state.weaponIdx = i;
+              render();
+            };
+            wpStrip.appendChild(btn);
+          });
+        }
+      } else {
+        // ARMORY VIEW
+        document.getElementById('armory-aircraft-heading').textContent = `${ac.name} — FULL WEAPONS ARMORY`;
+        const armory = ac.armory || [];
+        const cats = ['All', ...new Set(armory.map(w => w.category).filter(Boolean))];
+        const catEl = document.getElementById('armory-category-filters');
+        catEl.innerHTML = '';
+        cats.forEach(c => {
+          const active = c === state.armoryCategory;
+          const btn = document.createElement('button');
+          btn.className = `px-2.5 py-1 rounded-lg border text-xs font-mono transition ${
+            active ? 'hud-glow-cyan font-bold' : 'bg-slatebg border-borderhud text-slate-400 hover:text-slate-100'
+          }`;
+          btn.textContent = c;
+          btn.onclick = () => {
+            state.armoryCategory = c;
+            state.armoryWeaponIdx = 0;
+            render();
+          };
+          catEl.appendChild(btn);
+        });
+
+        const filtered = getFilteredArmory();
+        const gridEl = document.getElementById('armory-weapon-grid');
+        gridEl.innerHTML = '';
+        filtered.forEach((w, i) => {
+          const active = i === state.armoryWeaponIdx;
+          const btn = document.createElement('button');
+          btn.className = `text-left p-2 rounded-lg border transition ${
+            active ? 'hud-glow-amber' : 'bg-slatebg/80 border-borderhud hover:border-slate-500 text-slate-200'
+          }`;
+          btn.innerHTML = `
+            <div class="text-xs font-mono font-bold truncate">${w.name}</div>
+            <div class="text-[10px] font-mono text-slate-400 truncate mt-0.5">${w.guidance || w.category || ''}</div>
+          `;
+          btn.onclick = () => {
+            state.armoryWeaponIdx = i;
+            render();
+          };
+          gridEl.appendChild(btn);
+        });
+      }
+
+      // 4. Aircraft-Aware Radar Badge (Harrier GR.7)
+      const hasRadar = ac.hasRadar !== false;
+      document.getElementById('no-radar-badge').classList.toggle('hidden', hasRadar);
+      document.getElementById('numpad-radar-keys').classList.toggle('opacity-20', !hasRadar);
+
+      // 5. Render Active Weapon Details & Hardware Highlights
+      const wp = getActiveWeapon();
+      document.querySelectorAll('[data-key]').forEach(el => {
+        el.classList.remove('active-target', 'active-weapon', 'active-fire');
+      });
+
+      if (!wp) return;
+
+      document.getElementById('weapon-category-tag').textContent = wp.category || 'ORDNANCE';
+      document.getElementById('weapon-guidance-tag').textContent = wp.guidance || '';
+      document.getElementById('weapon-name-heading').textContent = wp.name;
+      document.getElementById('weapon-envelope-badge').textContent = wp.envelope || 'STANDARD';
+      document.getElementById('weapon-mass-badge').textContent = wp.mass ? `Mass: ${wp.mass}` : '';
+
+      const stepsEl = document.getElementById('weapon-steps-list');
+      stepsEl.innerHTML = '';
+      (wp.steps || []).forEach((step, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-start gap-3 p-2.5 rounded-lg bg-slatebg/70 border border-borderhud/70';
+        row.innerHTML = `
+          <span class="shrink-0 w-6 h-6 rounded-md bg-cyanHud/15 border border-cyanHud/40 text-cyanHud font-mono text-xs font-bold flex items-center justify-center">${idx + 1}</span>
+          <p class="text-xs sm:text-sm text-slate-200 leading-relaxed pt-0.5">${formatStepHtml(step)}</p>
+        `;
+        stepsEl.appendChild(row);
+      });
+
+      const noteBox = document.getElementById('weapon-note-box');
+      if (wp.note && wp.note.trim()) {
+        noteBox.classList.remove('hidden');
+        document.getElementById('weapon-note-text').innerHTML = formatStepHtml(wp.note);
+      } else {
+        noteBox.classList.add('hidden');
+      }
+
+      const bindsGrid = document.getElementById('active-binds-grid');
+      bindsGrid.innerHTML = '';
+      (wp.binds || []).forEach(bind => {
+        const cat = bind.category || 'target';
+        const hw = HARDWARE_KEYS.find(k => k.id === bind.keyId);
+        const targetKeys = hw && hw.keys ? hw.keys : [bind.keyId];
+
+        targetKeys.forEach(kId => {
+          // Do not light up Numpad radar keys if aircraft has no airborne radar
+          if (!hasRadar && kId.startsWith('NUM_')) return;
+          document.querySelectorAll(`[data-key="${kId}"]`).forEach(el => {
+            el.classList.remove('active-target', 'active-weapon', 'active-fire');
+            el.classList.add(`active-${cat}`);
+          });
+        });
+
+        const pillColors = {
+          target: 'border-cyanHud/50 bg-cyanHud/10 text-cyanHud',
+          weapon: 'border-amberHud/50 bg-amberHud/10 text-amberHud',
+          fire: 'border-crimsonHud/50 bg-crimsonHud/10 text-crimsonHud'
+        };
+        const displayKey = bind.keyId.replace('K_', '').replace('NUM_', 'Num ');
+        const pill = document.createElement('div');
+        pill.className = 'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border bg-slatebg/80 border-borderhud';
+        pill.innerHTML = `
+          <span class="text-xs text-slate-200 truncate">${bind.label}</span>
+          <kbd class="shrink-0 px-1.5 py-0.5 rounded border font-mono text-[11px] font-bold ${pillColors[cat]}">${displayKey}</kbd>
+        `;
+        bindsGrid.appendChild(pill);
+      });
+    }
+
+    // =====================================================================
+    // IN-GAME FLICKING HOTKEYS
+    // =====================================================================
+    document.addEventListener('keydown', (e) => {
+      const tag = document.activeElement.tagName;
+      const modalOpen = !document.getElementById('modal-editor').classList.contains('hidden') ||
+                        !document.getElementById('modal-json').classList.contains('hidden');
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || modalOpen) return;
+
+      const ac = getCurrentAircraft();
+      const lo = getCurrentLoadout();
+
+      if (e.key === '[' || e.key === ']') {
+        const dir = e.key === ']' ? 1 : -1;
+        state.aircraftIdx = (state.aircraftIdx + dir + state.data.aircrafts.length) % state.data.aircrafts.length;
+        state.loadoutIdx = 0;
+        state.weaponIdx = 0;
+        state.armoryCategory = 'All';
+        state.armoryWeaponIdx = 0;
+        render();
+      } else if (e.key.toLowerCase() === 'a') {
+        state.viewMode = state.viewMode === 'loadouts' ? 'armory' : 'loadouts';
+        render();
+      } else if (e.key.toLowerCase() === 'o') {
+        toggleCompactMode();
+      } else if (state.viewMode === 'loadouts' && e.key >= '1' && e.key <= '9') {
+        const idx = parseInt(e.key, 10) - 1;
+        if (idx < ac.loadouts.length) {
+          state.loadoutIdx = idx;
+          state.weaponIdx = 0;
+          render();
+        }
+      } else if (state.viewMode === 'loadouts' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        const dir = e.key === 'ArrowRight' ? 1 : -1;
+        state.loadoutIdx = (state.loadoutIdx + dir + ac.loadouts.length) % ac.loadouts.length;
+        state.weaponIdx = 0;
+        render();
+      } else if (['q', 'e', 'ArrowUp', 'ArrowDown'].includes(e.key.toLowerCase()) || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        const dir = (e.key.toLowerCase() === 'e' || e.key === 'ArrowDown') ? 1 : -1;
+        if (state.viewMode === 'loadouts' && lo && lo.weapons.length > 1) {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault();
+          state.weaponIdx = (state.weaponIdx + dir + lo.weapons.length) % lo.weapons.length;
+          render();
+        } else if (state.viewMode === 'armory') {
+          const list = getFilteredArmory();
+          if (list.length > 1) {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault();
+            state.armoryWeaponIdx = (state.armoryWeaponIdx + dir + list.length) % list.length;
+            render();
+          }
+        }
+      }
+    });
+
+    function toggleCompactMode() {
+      state.compactMode = !state.compactMode;
+      document.body.classList.toggle('compact-mode', state.compactMode);
+      const btn = document.getElementById('btn-compact-toggle');
+      const lbl = document.getElementById('compact-label');
+      if (state.compactMode) {
+        btn.classList.add('hud-glow-cyan');
+        lbl.textContent = 'EXIT';
+      } else {
+        btn.classList.remove('hud-glow-cyan');
+        lbl.textContent = 'OVERLAY';
+      }
+    }
+
+    // =====================================================================
+    // TEMPLATE EDITOR MODAL LOGIC
+    // =====================================================================
+    function openEditor() {
+      state.edAcIdx = state.aircraftIdx;
+      state.edLoIdx = state.loadoutIdx;
+      state.edWpIdx = state.weaponIdx;
+      renderEditor();
+      const modal = document.getElementById('modal-editor');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditor() {
+      const modal = document.getElementById('modal-editor');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.aircraftIdx = state.edAcIdx;
+      state.loadoutIdx = state.edLoIdx;
+      state.weaponIdx = state.edWpIdx;
+      saveData();
+      render();
+    }
+
+    function addBlankAircraft() {
+      const sampleWp = W('wp-' + Date.now(), 'Primary Weapon', 'Missiles', '100 kg', 'IR / Radar', '0–15 km',
+        ['Press [1] to select weapon.', 'Press [M5] to lock and [M4] to fire.'],
+        'Add Nuclear Escalation notes here.',
+        [{ keyId: 'K_1', label: 'Select', category: 'weapon' }, { keyId: 'M5', label: 'Lock', category: 'fire' }, { keyId: 'M4', label: 'Fire', category: 'fire' }]);
+      state.data.aircrafts.push({
+        id: 'ac-' + Date.now(),
+        name: 'NEW AIRCRAFT',
+        theater: 'NUCLEAR ESCALATION',
+        hasRadar: true,
+        armory: [JSON.parse(JSON.stringify(sampleWp))],
+        loadouts: [{
+          id: 'lo-' + Date.now(),
+          title: '1. PRIMARY LOADOUT',
+          roleBadge: 'MULTI-ROLE',
+          pylons: ['Pylon 1', 'Pylon 2'],
+          tactic: 'Describe your flight profile and attack tactic.',
+          weapons: [sampleWp]
+        }]
+      });
+      state.edAcIdx = state.data.aircrafts.length - 1;
+      state.edLoIdx = 0;
+      state.edWpIdx = 0;
+      saveData();
+    }
+
+    function renderEditor() {
+      if (state.edAcIdx >= state.data.aircrafts.length) state.edAcIdx = 0;
+      const ac = state.data.aircrafts[state.edAcIdx];
+      if (state.edLoIdx >= ac.loadouts.length) state.edLoIdx = 0;
+      const lo = ac.loadouts[state.edLoIdx];
+      if (lo && state.edWpIdx >= lo.weapons.length) state.edWpIdx = 0;
+      const wp = lo ? lo.weapons[state.edWpIdx] : null;
+
+      const acList = document.getElementById('editor-aircraft-list');
+      acList.innerHTML = '';
+      state.data.aircrafts.forEach((a, i) => {
+        const btn = document.createElement('button');
+        btn.className = `w-full text-left px-3 py-2 rounded-lg border text-xs font-mono transition ${
+          i === state.edAcIdx ? 'hud-glow-cyan font-bold' : 'bg-slatebg border-borderhud text-slate-300 hover:border-slate-500'
+        }`;
+        btn.textContent = a.name;
+        btn.onclick = () => { state.edAcIdx = i; state.edLoIdx = 0; state.edWpIdx = 0; renderEditor(); };
+        acList.appendChild(btn);
+      });
+
+      document.getElementById('ed-ac-name').value = ac.name;
+      document.getElementById('ed-ac-theater').value = ac.theater || '';
+      document.getElementById('ed-ac-radar').checked = ac.hasRadar !== false;
+
+      const loTabs = document.getElementById('ed-loadout-tabs');
+      loTabs.innerHTML = '';
+      ac.loadouts.forEach((l, i) => {
+        const btn = document.createElement('button');
+        btn.className = `px-2.5 py-1 rounded border text-xs font-mono transition ${
+          i === state.edLoIdx ? 'hud-glow-cyan font-bold' : 'bg-slatebg border-borderhud text-slate-400'
+        }`;
+        btn.textContent = l.title.slice(0, 20);
+        btn.onclick = () => { state.edLoIdx = i; state.edWpIdx = 0; renderEditor(); };
+        loTabs.appendChild(btn);
+      });
+
+      if (lo) {
+        document.getElementById('ed-lo-title').value = lo.title;
+        document.getElementById('ed-lo-role').value = lo.roleBadge || '';
+        document.getElementById('ed-lo-pylons').value = (lo.pylons || []).join(', ');
+        document.getElementById('ed-lo-tactic').value = lo.tactic || '';
+      }
+
+      const wpTabs = document.getElementById('ed-weapon-tabs');
+      wpTabs.innerHTML = '';
+      if (lo) {
+        lo.weapons.forEach((w, i) => {
+          const btn = document.createElement('button');
+          btn.className = `px-2.5 py-1 rounded border text-xs font-mono transition ${
+            i === state.edWpIdx ? 'hud-glow-amber font-bold' : 'bg-slatebg border-borderhud text-slate-400'
+          }`;
+          btn.textContent = w.name;
+          btn.onclick = () => { state.edWpIdx = i; renderEditor(); };
+          wpTabs.appendChild(btn);
+        });
+      }
+
+      if (wp) {
+        document.getElementById('ed-wp-name').value = wp.name;
+        document.getElementById('ed-wp-envelope').value = wp.envelope || '';
+        document.getElementById('ed-wp-mass').value = wp.mass || '';
+        document.getElementById('ed-wp-steps').value = (wp.steps || []).join('\n');
+        document.getElementById('ed-wp-note').value = wp.note || '';
+
+        const bindsList = document.getElementById('ed-wp-binds-list');
+        bindsList.innerHTML = '';
+        (wp.binds || []).forEach((b, bIdx) => {
+          const row = document.createElement('div');
+          row.className = 'grid grid-cols-12 gap-2 items-center';
+
+          const keySel = document.createElement('select');
+          keySel.className = 'col-span-4 bg-panel border border-borderhud rounded px-2 py-1 text-xs font-mono text-white';
+          HARDWARE_KEYS.forEach(hk => {
+            const opt = document.createElement('option');
+            opt.value = hk.id;
+            opt.textContent = hk.label;
+            if (hk.id === b.keyId) opt.selected = true;
+            keySel.appendChild(opt);
+          });
+          keySel.onchange = () => { b.keyId = keySel.value; saveData(); };
+
+          const lblInput = document.createElement('input');
+          lblInput.type = 'text';
+          lblInput.value = b.label;
+          lblInput.className = 'col-span-4 bg-panel border border-borderhud rounded px-2 py-1 text-xs font-mono text-slate-200';
+          lblInput.oninput = () => { b.label = lblInput.value; saveData(); };
+
+          const catSel = document.createElement('select');
+          catSel.className = 'col-span-3 bg-panel border border-borderhud rounded px-2 py-1 text-xs font-mono text-slate-200';
+          [{ v: 'target', t: 'Cyan (Target)' }, { v: 'weapon', t: 'Amber (Mode)' }, { v: 'fire', t: 'Crimson (Fire)' }].forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.v;
+            opt.textContent = c.t;
+            if (c.v === b.category) opt.selected = true;
+            catSel.appendChild(opt);
+          });
+          catSel.onchange = () => { b.category = catSel.value; saveData(); };
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'col-span-1 text-crimsonHud hover:bg-crimsonHud/15 rounded py-1 text-xs font-mono';
+          delBtn.textContent = '✕';
+          delBtn.onclick = () => { wp.binds.splice(bIdx, 1); saveData(); renderEditor(); };
+
+          row.append(keySel, lblInput, catSel, delBtn);
+          bindsList.appendChild(row);
+        });
+      }
+    }
+
+    function bindEditorEvents() {
+      document.getElementById('ed-ac-name').oninput = (e) => { state.data.aircrafts[state.edAcIdx].name = e.target.value; saveData(); renderEditor(); };
+      document.getElementById('ed-ac-theater').oninput = (e) => { state.data.aircrafts[state.edAcIdx].theater = e.target.value; saveData(); };
+      document.getElementById('ed-ac-radar').onchange = (e) => { state.data.aircrafts[state.edAcIdx].hasRadar = e.target.checked; saveData(); };
+      document.getElementById('ed-lo-title').oninput = (e) => { state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx].title = e.target.value; saveData(); };
+      document.getElementById('ed-lo-role').oninput = (e) => { state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx].roleBadge = e.target.value; saveData(); };
+      document.getElementById('ed-lo-pylons').oninput = (e) => { state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx].pylons = e.target.value.split(',').map(s => s.trim()).filter(Boolean); saveData(); };
+      document.getElementById('ed-lo-tactic').oninput = (e) => { state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx].tactic = e.target.value; saveData(); };
+      document.getElementById('ed-wp-name').oninput = (e) => { state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx].weapons[state.edWpIdx].name = e.target.value; saveData(); };
+      document.getElementById('ed-wp-envelope').oninput = (e) => { state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx].weapons[state.edWpIdx].envelope = e.target.value; saveData(); };
+      document.getElementById('ed-wp-mass').oninput = (e) => { state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx].weapons[state.edWpIdx].mass = e.target.value; saveData(); };
+      document.getElementById('ed-wp-steps').oninput = (e) => { state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx].weapons[state.edWpIdx].steps = e.target.value.split('\n').map(s => s.trim()).filter(Boolean); saveData(); };
+      document.getElementById('ed-wp-note').oninput = (e) => { state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx].weapons[state.edWpIdx].note = e.target.value; saveData(); };
+
+      document.getElementById('ed-add-aircraft').onclick = () => { addBlankAircraft(); renderEditor(); showToast('Added new aircraft template'); };
+      document.getElementById('ed-dup-aircraft').onclick = () => {
+        const copy = JSON.parse(JSON.stringify(state.data.aircrafts[state.edAcIdx]));
+        copy.id = 'ac-' + Date.now();
+        copy.name = copy.name + ' (COPY)';
+        state.data.aircrafts.push(copy);
+        state.edAcIdx = state.data.aircrafts.length - 1;
+        state.edLoIdx = 0; state.edWpIdx = 0;
+        saveData(); renderEditor(); showToast('Duplicated aircraft profile');
+      };
+      document.getElementById('ed-del-aircraft').onclick = () => {
+        if (state.data.aircrafts.length <= 1) { showToast('Cannot delete last aircraft', 'crimson'); return; }
+        state.data.aircrafts.splice(state.edAcIdx, 1);
+        state.edAcIdx = 0; state.edLoIdx = 0; state.edWpIdx = 0;
+        saveData(); renderEditor(); showToast('Aircraft deleted', 'amber');
+      };
+      document.getElementById('ed-add-loadout').onclick = () => {
+        const ac = state.data.aircrafts[state.edAcIdx];
+        ac.loadouts.push({
+          id: 'lo-' + Date.now(),
+          title: `${ac.loadouts.length + 1}. NEW LOADOUT`,
+          roleBadge: 'CUSTOM',
+          pylons: ['Pylon 1', 'Pylon 2'],
+          tactic: 'Custom flight profile.',
+          weapons: [W('wp-' + Date.now(), 'Weapon 1', 'Missiles', '100 kg', 'Guided', '0–10 km', ['Press [1] to select.'], '', [{ keyId: 'K_1', label: 'Select', category: 'weapon' }])]
+        });
+        state.edLoIdx = ac.loadouts.length - 1; state.edWpIdx = 0;
+        saveData(); renderEditor();
+      };
+      document.getElementById('ed-del-loadout').onclick = () => {
+        const ac = state.data.aircrafts[state.edAcIdx];
+        if (ac.loadouts.length <= 1) { showToast('Need at least 1 loadout', 'crimson'); return; }
+        ac.loadouts.splice(state.edLoIdx, 1);
+        state.edLoIdx = 0; state.edWpIdx = 0;
+        saveData(); renderEditor();
+      };
+      document.getElementById('ed-add-weapon').onclick = () => {
+        const lo = state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx];
+        lo.weapons.push(W('wp-' + Date.now(), 'New Weapon', 'Missiles', '100 kg', 'Guided', 'Standard', ['Press [1] to select.', 'Press [M4] to fire.'], '', [{ keyId: 'K_1', label: 'Select', category: 'weapon' }, { keyId: 'M4', label: 'Fire', category: 'fire' }]));
+        state.edWpIdx = lo.weapons.length - 1;
+        saveData(); renderEditor();
+      };
+      document.getElementById('ed-del-weapon').onclick = () => {
+        const lo = state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx];
+        if (lo.weapons.length <= 1) { showToast('Need at least 1 weapon', 'crimson'); return; }
+        lo.weapons.splice(state.edWpIdx, 1);
+        state.edWpIdx = 0;
+        saveData(); renderEditor();
+      };
+      document.getElementById('ed-add-bind').onclick = () => {
+        state.data.aircrafts[state.edAcIdx].loadouts[state.edLoIdx].weapons[state.edWpIdx].binds.push({ keyId: 'K_1', label: 'New Action', category: 'target' });
+        saveData(); renderEditor();
+      };
+    }
+
+    // =====================================================================
+    // INIT & MODAL EVENTS
+    // =====================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      render();
+      bindEditorEvents();
+
+      document.getElementById('btn-mode-loadouts').onclick = () => { state.viewMode = 'loadouts'; render(); };
+      document.getElementById('btn-mode-armory').onclick = () => { state.viewMode = 'armory'; render(); };
+      document.getElementById('btn-compact-toggle').onclick = toggleCompactMode;
+      document.getElementById('btn-open-editor').onclick = openEditor;
+      document.getElementById('btn-close-editor').onclick = closeEditor;
+      document.getElementById('btn-save-close-editor').onclick = closeEditor;
+
+      document.getElementById('btn-open-json').onclick = () => {
+        document.getElementById('json-textarea').value = JSON.stringify(state.data, null, 2);
+        state.resetArmed = false;
+        document.getElementById('btn-reset-default').textContent = 'Reset to Defaults';
+        const m = document.getElementById('modal-json');
+        m.classList.remove('hidden'); m.classList.add('flex');
+      };
+      document.getElementById('btn-close-json').onclick = () => {
+        const m = document.getElementById('modal-json');
+        m.classList.add('hidden'); m.classList.remove('flex');
+      };
+      document.getElementById('btn-copy-json').onclick = () => {
+        const ta = document.getElementById('json-textarea');
+        ta.select();
+        try { document.execCommand('copy'); showToast('JSON copied to clipboard'); }
+        catch (e) { showToast('Press Ctrl+C to copy', 'amber'); }
+      };
+      document.getElementById('btn-download-json').onclick = () => {
+        const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'tac-deck-templates.json'; a.click();
+        URL.revokeObjectURL(url);
+        showToast('Downloaded tac-deck-templates.json');
+      };
+      document.getElementById('btn-import-json').onclick = () => {
+        try {
+          const parsed = JSON.parse(document.getElementById('json-textarea').value);
+          if (!parsed || !Array.isArray(parsed.aircrafts) || !parsed.aircrafts.length) throw new Error('Invalid structure');
+          state.data = parsed;
+          state.aircraftIdx = 0; state.loadoutIdx = 0; state.weaponIdx = 0;
+          saveData(); render();
+          document.getElementById('modal-json').classList.add('hidden');
+          document.getElementById('modal-json').classList.remove('flex');
+          showToast('Template JSON imported');
+        } catch (e) {
+          showToast('Invalid JSON: ' + e.message, 'crimson');
+        }
+      };
+      document.getElementById('btn-reset-default').onclick = (e) => {
+        if (!state.resetArmed) {
+          state.resetArmed = true;
+          e.target.textContent = 'Click Again to Confirm Reset';
+          return;
+        }
+        state.data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        state.aircraftIdx = 0; state.loadoutIdx = 0; state.weaponIdx = 0;
+        state.armoryCategory = 'All'; state.armoryWeaponIdx = 0;
+        saveData(); render();
+        document.getElementById('modal-json').classList.add('hidden');
+        document.getElementById('modal-json').classList.remove('flex');
+        showToast('Reset to default JAS39C & Harrier GR.7', 'amber');
+      };
+    });
+  </script>
+</body>
+</html>

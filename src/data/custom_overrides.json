@@ -1,0 +1,181 @@
+{
+  "saab_jas39c_south_africa": {
+    "displayName": "JAS39C Gripen (UK)",
+    "theater": "NUCLEAR ESCALATION // UK",
+    "loadouts": [
+      {
+        "id": "j-lo-1",
+        "title": "1. SEAD & DEPOT SATURATION",
+        "roleBadge": "PRIMARY STRIKE",
+        "pylons": [
+          "4x GBU-39/B (16 SDBs)",
+          "2x AIM-9M (Wingtips)",
+          "1100L Drop Tank",
+          "LITENING II Pod"
+        ],
+        "tactic": "Climb high with drop tank, ripple-drop 4–6 GBU-39s per SAM site via CCRP SPI to overwhelm AI interceptors.",
+        "weaponIds": [
+          "us_gbu_39",
+          "us_aim9m_sidewinder",
+          "gr_litening_pod_targeting_pod",
+          "sw_1100_gal_fuse_saab_jas39"
+        ],
+        "weaponOverrides": {
+          "gr_litening_pod_targeting_pod": {
+            "note": "Mandatory on every strike preset—sits on a dedicated cheek pylon so it costs zero weapon stations."
+          }
+        }
+      },
+      {
+        "id": "j-lo-2",
+        "title": "2. MULTI-ROLE / SPAA HUNTER",
+        "roleBadge": "FLEX CAS",
+        "pylons": [
+          "2x AGM-65G (IIR Thermal)",
+          "2x GBU-39/B (8 SDBs)",
+          "2x BOL + AIM-9M",
+          "2x AIM-9M (Wingtips)",
+          "LITENING II + 1100L Tank"
+        ],
+        "tactic": "Double-tap active SPAAs with AGM-65Gs from 10+ km, saturate static SAMs with GBU-39s, BOL pods for defensive notching.",
+        "weaponIds": [
+          "us_agm_65g",
+          "us_gbu_39",
+          "us_aim9m_sidewinder",
+          "countermeasure_split_launcher_jet_bol"
+        ]
+      },
+      {
+        "id": "j-lo-3",
+        "title": "3. PURE CAP / NUKE INTERCEPTOR",
+        "roleBadge": "AIR SUPERIORITY",
+        "pylons": [
+          "4x R-Darter (or 2x + 2x BOL+9M)",
+          "2x AIM-9M (Wingtips)",
+          "1100L Drop Tank",
+          "No Pod"
+        ],
+        "tactic": "Terrain-mask low, ambush enemy strikers/nuke carriers, launch R-Darters inside 15 km via TWS.",
+        "weaponIds": [
+          "r_darter",
+          "us_aim9m_sidewinder",
+          "countermeasure_split_launcher_jet_bol",
+          "sw_1100_gal_fuse_saab_jas39"
+        ]
+      },
+      {
+        "id": "j-lo-4",
+        "title": "4. ANTI-SHIP / HEAVY STRIKE",
+        "roleBadge": "NAVAL / STANDOFF",
+        "pylons": [
+          "2x RB 15F ASM (or 2x GBU-64 JDAM-ER)",
+          "2x BOL + AIM-9M",
+          "2x AIM-9M (Wingtips)",
+          "1100L Tank"
+        ],
+        "tactic": "Skim water to 15–25 km, pop up for SEA radar lock (Num 2 -> Num 5 -> R), ripple both RB 15Fs and dive cold.",
+        "weaponIds": [
+          "swd_rb_15f",
+          "us_2000lb_gbu_64_jdam_er",
+          "us_aim9m_sidewinder",
+          "countermeasure_split_launcher_jet_bol"
+        ]
+      }
+    ]
+  },
+  "harrier_gr7": {
+    "displayName": "Harrier GR.7 (UK)",
+    "theater": "NUCLEAR ESCALATION // UK",
+    "sensorLabel": "TIALD / FLIR / MAW EQUIPPED",
+    "loadouts": [
+      {
+        "id": "h-lo-1",
+        "title": "1. SEAD & SPAA HUNTER",
+        "roleBadge": "PRIMARY STRIKE",
+        "pylons": [
+          "4x AGM-65G (IIR Thermal HE)",
+          "2x BOL + AIM-9M",
+          "2x AIM-9M",
+          "TIALD Pod",
+          "2x 25mm ADEN 25"
+        ],
+        "tactic": "Terrain-mask using MAW + BOL flares/chaff, pop up 10–12 km out, spot SAMs in TIALD thermals (V->N->MMB), double-tap AGM-65Gs (M5->M4) and drop behind hills.",
+        "weaponIds": [
+          "us_agm_65g",
+          "us_aim9m_sidewinder",
+          "uk_tiald_pod",
+          "countermeasure_split_launcher_jet_bol"
+        ],
+        "weaponOverrides": {
+          "us_agm_65g": {
+            "note": "Top pick for Harrier GR.7 Nuclear Escalation SEAD & SPAA hunting. 136 kg HE warhead one-shots Pantsirs and MBTs."
+          },
+          "uk_tiald_pod": {
+            "note": "Your eyes in the Harrier GR.7—essential for spotting SAMs from behind hills since you have no airborne radar."
+          }
+        }
+      },
+      {
+        "id": "h-lo-2",
+        "title": "2. DUAL-MODE DEPOT STRIKE",
+        "roleBadge": "STANDOFF PRECISION",
+        "pylons": [
+          "4x Enhanced Paveway II (1000 lb GNSS+Laser)",
+          "2x BOL + AIM-9M",
+          "2x AIM-9M",
+          "TIALD Pod"
+        ],
+        "tactic": "Climb or loft from standoff range using Enhanced Paveway II GPS fire-and-forget against depots/static SAMs, or flip Laser (L) on to track movers.",
+        "weaponIds": [
+          "uk_1000lb_epaveway_2",
+          "us_aim9m_sidewinder",
+          "uk_tiald_pod",
+          "countermeasure_split_launcher_jet_bol"
+        ]
+      },
+      {
+        "id": "h-lo-3",
+        "title": "3. DECK-LEVEL COLUMN BUSTER",
+        "roleBadge": "LOW-ALT CAS",
+        "pylons": [
+          "4x 1000 lb Mk.13 No.117 Retarded",
+          "2x 19x CRV7 M247 Rockets",
+          "2x BOL + AIM-9M",
+          "2x 25mm ADEN 25"
+        ],
+        "tactic": "Hug the deck below radar, clear SPI (Alt+MMB), set Ripple (2) to S-Series, hold M4 to carpet-bomb tank columns, clean up with CRV7 rockets.",
+        "weaponIds": [
+          "uk_1000lb_mc_mk13_no117",
+          "ca_crv7_m247",
+          "uk_25mm_aden_25",
+          "us_aim9m_sidewinder"
+        ]
+      },
+      {
+        "id": "h-lo-4",
+        "title": "4. DEFENSIVE CAP / COUNTER-STRIKE",
+        "roleBadge": "AMBUSH / SURVIVABILITY",
+        "pylons": [
+          "4x AIM-9M (2x on BOL rails)",
+          "2x 160x BOL Pods (or 216x Chaff)",
+          "2x 25mm ADEN 25 Cannons"
+        ],
+        "tactic": "Stay low, use MAW + 700+ countermeasures (Alt+X periodic) to shrug off missiles, ambush distracted strikers with smokeless AIM-9Ms, and use 45% VTOL vectoring in emergency 1v1s.",
+        "weaponIds": [
+          "us_aim9m_sidewinder",
+          "countermeasure_split_launcher_jet_bol",
+          "countermeasure_large_split_launcher_jet",
+          "uk_25mm_aden_25"
+        ],
+        "weaponOverrides": {
+          "us_aim9m_sidewinder": {
+            "note": "Smokeless motor + IRCCM makes the Harrier GR.7 a nasty low-altitude ambush hunter."
+          },
+          "countermeasure_split_launcher_jet_bol": {
+            "note": "Combined with the Harrier GR.7 built-in MAW, BOL pods let you survive insane amounts of missile spam."
+          }
+        }
+      }
+    ]
+  }
+}

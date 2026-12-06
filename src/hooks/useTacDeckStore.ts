@@ -1,0 +1,846 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import rawAircraftJson from '../data/aircraft.json';
+import weaponsDbJson from '../data/weapons_db.json';
+import generatedLoadoutsJson from '../data/generated_loadouts.json';
+import { DEFAULT_SHORTCUTS } from '../constants/hardwareKeys';
+import { resolveWeaponForRig, type RigPresetId, type SemanticSlotId } from '../constants/rigPresets';
+import {
+  getOverlayState,
+  getTelemetryState,
+  getUserProfilePath,
+  isTauriRuntime,
+  loadUserProfileDisk,
+  registerGlobalShortcuts,
+  saveUserProfileDisk,
+  setClickThrough as bridgeSetClickThrough,
+  setMockTelemetry as bridgeSetMockTelemetry,
+  setOverlayWindowMode as bridgeSetOverlayWindowMode,
+  setSavedOverlayPos as bridgeSetSavedOverlayPos,
+  setTelemetryConfig as bridgeSetTelemetryConfig,
+  snapOverlayCorner as bridgeSnapOverlayCorner,
+  subscribeGlobalShortcutActions,
+  subscribeOverlayPosMoved,
+  subscribeOverlayState,
+  subscribeTelemetry,
+} from '../services/tauriBridge';
+import type {
+  AircraftProfile,
+  AircraftRaw,
+  EraId,
+  NationId,
+  OverlayCorner,
+  OverlayPreset,
+  OverlayWindowState,
+  ShortcutBindings,
+  TelemetryState,
+  ToastItem,
+  UserProfile,
+  Weapon,
+} from '../types/tacDeck';
+import {
+  buildAircraftProfiles,
+  defaultUserProfile,
+  filterAircraftList,
+  matchTelemetryAircraftId,
+  type GeneratedLoadoutEntry,
+} from '../utils/tacDeckData';
+import { playBingoFuelAlert, playTelemetryLockChime } from '../utils/tacticalAudio';
+
+const LOCAL_STORAGE_KEY = 'tac_deck_tauri_profile_v2';
+
+const DEFAULT_TELEMETRY: TelemetryState = {
+  pollingEnabled: true,
+  pollIntervalMs: 1500,
+  telemetryHost: '127.0.0.1:8111',
+  manualOverride: false,
+  mockEnabled: false,
+  mockAircraftId: null,
+  mockBingo: false,
+  connected: false,
+  inMatch: false,
+  rawType: null,
+  army: null,
+  speedIas: null,
+  mach: null,
+  altitude: null,
+  fuelKg: null,
+  fuelMaxKg: null,
+  fuelPct: null,
+  bingoFuel: false,
+  lastUpdatedMs: 0,
+};
+
+export function useTacDeckStore() {
+  const [userProfile, setUserProfile] = useState<UserProfile>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<UserProfile>;
+        return {
+          ...defaultUserProfile(),
+          ...parsed,
+          shortcuts: { ...DEFAULT_SHORTCUTS, ...(parsed.shortcuts ?? {}) },
+          slotOverrides: parsed.slotOverrides ?? {},
+          lastLoadoutByAircraft: parsed.lastLoadoutByAircraft ?? {},
+        };
+      }
+    } catch {
+      // ignore invalid storage
+    }
+    return defaultUserProfile();
+  });
+
+  const [profilePath, setProfilePath] = useState<string | null>(null);
+  const [selectedAircraftId, setSelectedAircraftId] = useState<string>('saab_jas39c_south_africa');
+  const [loadoutIdx, setLoadoutIdx] = useState(0);
+  const [weaponIdx, setWeaponIdx] = useState(0);
+  const [viewMode, setViewMode] = useState<'loadouts' | 'armory'>('loadouts');
+  const [armoryCategory, setArmoryCategory] = useState<string>('All');
+  const [armoryWeaponIdx, setArmoryWeaponIdx] = useState(0);
+
+  // Hangar filter state
+  const [nationFilter, setNationFilter] = useState<NationId | 'all'>('all');
+  const [rankFilter, setRankFilter] = useState<number | 'all'>('all');
+  const [eraFilter, setEraFilter] = useState<EraId | 'all'>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | 'fighter' | 'strike'>('all');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Telemetry & Overlay state
+  const [telemetry, setTelemetry] = useState<TelemetryState>(DEFAULT_TELEMETRY);
+  const [overlayState, setOverlayState] = useState<OverlayWindowState>({
+    overlayMode: false,
+    overlayPreset: userProfile.overlayPreset ?? 'mini-hud',
+    clickThrough: false,
+    visible: true,
+    overlayPos: userProfile.overlayPos ?? null,
+  });
+
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastSeq = useRef(1);
+  const lastMatchedTelemetryType = useRef<string | null>(null);
+  const prevInMatch = useRef<boolean>(false);
+  const prevBingoFuel = useRef<boolean>(false);
+  const autoEnteredOverlay = useRef<boolean>(false);
+  const posSaveTimer = useRef<number | null>(null);
+
+  const pushToast = useCallback((message: string, type: ToastItem['type'] = 'cyan') => {
+    const id = toastSeq.current++;
+    setToasts((prev) => [...prev, { id, message, type }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 2400);
+  }, []);
+
+  const allAircraft = useMemo(() => {
+    return buildAircraftProfiles(
+      rawAircraftJson as AircraftRaw[],
+      weaponsDbJson as Record<string, Weapon>,
+      generatedLoadoutsJson as Record<string, GeneratedLoadoutEntry>,
+      userProfile
+    );
+  }, [userProfile]);
+
+  const favoritesSet = useMemo(() => new Set(userProfile.favorites), [userProfile.favorites]);
+
+  const filteredAircraft = useMemo(() => {
+    return filterAircraftList(allAircraft, {
+      nation: nationFilter,
+      rank: rankFilter,
+      era: eraFilter,
+      role: roleFilter,
+      favoritesOnly,
+      favorites: favoritesSet,
+      search: searchQuery,
+    });
+  }, [
+    allAircraft,
+    nationFilter,
+    rankFilter,
+    eraFilter,
+    roleFilter,
+    favoritesOnly,
+    favoritesSet,
+    searchQuery,
+  ]);
+
+  const currentAircraft = useMemo(() => {
+    return (
+      allAircraft.find((a) => a.id === selectedAircraftId) ??
+      filteredAircraft[0] ??
+      allAircraft[0]
+    );
+  }, [allAircraft, filteredAircraft, selectedAircraftId]);
+
+  const currentLoadout = useMemo(() => {
+    if (!currentAircraft?.loadouts?.length) return null;
+    const idx = Math.min(loadoutIdx, currentAircraft.loadouts.length - 1);
+    const lo = currentAircraft.loadouts[idx];
+    return {
+      ...lo,
+      weapons: lo.weapons.map(
+        (w) =>
+          resolveWeaponForRig(
+            w,
+            userProfile.rigPreset,
+            userProfile.slotOverrides,
+            currentAircraft.sensors
+          ) ?? w
+      ),
+    };
+  }, [currentAircraft, loadoutIdx, userProfile.rigPreset, userProfile.slotOverrides]);
+
+  const filteredArmory = useMemo(() => {
+    const armory = (currentAircraft?.armory ?? []).map(
+      (w) =>
+        resolveWeaponForRig(
+          w,
+          userProfile.rigPreset,
+          userProfile.slotOverrides,
+          currentAircraft?.sensors
+        ) ?? w
+    );
+    if (armoryCategory === 'All') return armory;
+    return armory.filter((w) => w.category === armoryCategory);
+  }, [currentAircraft, armoryCategory, userProfile.rigPreset, userProfile.slotOverrides]);
+
+  const activeWeapon = useMemo(() => {
+    if (viewMode === 'armory' && !overlayState.overlayMode) {
+      if (!filteredArmory.length) return null;
+      const idx = Math.min(armoryWeaponIdx, filteredArmory.length - 1);
+      return filteredArmory[idx];
+    }
+    if (!currentLoadout?.weapons?.length) return null;
+    const idx = Math.min(weaponIdx, currentLoadout.weapons.length - 1);
+    return currentLoadout.weapons[idx];
+  }, [
+    viewMode,
+    overlayState.overlayMode,
+    filteredArmory,
+    armoryWeaponIdx,
+    currentLoadout,
+    weaponIdx,
+  ]);
+
+  // Persist userProfile to localStorage + native Tauri disk file
+  const persistProfile = useCallback(async (next: UserProfile) => {
+    const json = JSON.stringify(next, null, 2);
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, json);
+    } catch {
+      // ignore
+    }
+    if (isTauriRuntime()) {
+      try {
+        const savedPath = await saveUserProfileDisk(json);
+        if (savedPath) setProfilePath(savedPath);
+      } catch (err) {
+        console.error('Native disk save failed:', err);
+      }
+    }
+  }, []);
+
+  const updateUserProfile = useCallback(
+    (updater: (prev: UserProfile) => UserProfile) => {
+      setUserProfile((prev) => {
+        const next = updater(prev);
+        void persistProfile(next);
+        return next;
+      });
+    },
+    [persistProfile]
+  );
+
+  // Sync body classes for Hangar vs HUD Overlay mode
+  useEffect(() => {
+    document.body.classList.toggle('overlay-mode', overlayState.overlayMode);
+    document.body.classList.toggle('hangar-mode', !overlayState.overlayMode);
+    document.documentElement.style.setProperty(
+      '--overlay-alpha',
+      String(userProfile.overlayOpacity ?? 0.88)
+    );
+  }, [overlayState.overlayMode, userProfile.overlayOpacity]);
+
+  const applyOverlayMode = useCallback(
+    async (overlay: boolean, preset?: OverlayPreset, silent = false) => {
+      const targetPreset = preset ?? userProfile.overlayPreset ?? 'mini-hud';
+      if (isTauriRuntime()) {
+        const updated = await bridgeSetOverlayWindowMode({
+          overlay,
+          clickThrough: overlay ? overlayState.clickThrough : false,
+          preset: targetPreset,
+        });
+        if (updated) {
+          setOverlayState(updated);
+          if (updated.overlayPos) {
+            const pos = updated.overlayPos;
+            updateUserProfile((prev) => ({ ...prev, overlayPos: pos }));
+          }
+        }
+      } else {
+        setOverlayState((prev) => ({
+          ...prev,
+          overlayMode: overlay,
+          overlayPreset: targetPreset,
+          clickThrough: overlay ? prev.clickThrough : false,
+        }));
+      }
+      if (!silent) {
+        pushToast(
+          overlay ? `HUD OVERLAY (${targetPreset.toUpperCase()})` : 'FULL HANGAR MODE',
+          'cyan'
+        );
+      }
+    },
+    [overlayState.clickThrough, userProfile.overlayPreset, updateUserProfile, pushToast]
+  );
+
+  // Initial load from native disk + initial telemetry/overlay state + shortcuts
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      if (isTauriRuntime()) {
+        try {
+          const p = await getUserProfilePath();
+          if (mounted && p) setProfilePath(p);
+          const diskJson = await loadUserProfileDisk();
+          if (mounted && diskJson) {
+            const parsed = JSON.parse(diskJson) as Partial<UserProfile>;
+            const merged: UserProfile = {
+              ...defaultUserProfile(),
+              ...parsed,
+              shortcuts: { ...DEFAULT_SHORTCUTS, ...(parsed.shortcuts ?? {}) },
+              slotOverrides: parsed.slotOverrides ?? {},
+              lastLoadoutByAircraft: parsed.lastLoadoutByAircraft ?? {},
+            };
+            setUserProfile(merged);
+            if (merged.overlayPos) {
+              await bridgeSetSavedOverlayPos(merged.overlayPos[0], merged.overlayPos[1]).catch(
+                () => {}
+              );
+            }
+            await registerGlobalShortcuts(merged.shortcuts).catch(() => {});
+            await bridgeSetTelemetryConfig({
+              pollingEnabled: true,
+              manualOverride: false,
+              pollIntervalMs: 1500,
+              telemetryHost: merged.telemetryHost,
+            }).catch(() => {});
+          } else {
+            await registerGlobalShortcuts(userProfile.shortcuts).catch(() => {});
+          }
+          const tState = await getTelemetryState();
+          if (mounted && tState) setTelemetry(tState);
+          const oState = await getOverlayState();
+          if (mounted && oState) setOverlayState(oState);
+        } catch (err) {
+          console.error('Tauri init error:', err);
+        }
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Actions
+  const selectAircraft = useCallback(
+    (id: string) => {
+      const target = allAircraft.find((a) => a.id === id);
+      const rememberedIdx = userProfile.lastLoadoutByAircraft?.[id] ?? 0;
+      const clampedIdx =
+        target && target.loadouts.length > 0
+          ? Math.min(rememberedIdx, target.loadouts.length - 1)
+          : 0;
+      setSelectedAircraftId(id);
+      setLoadoutIdx(clampedIdx);
+      setWeaponIdx(0);
+      setArmoryCategory('All');
+      setArmoryWeaponIdx(0);
+    },
+    [allAircraft, userProfile.lastLoadoutByAircraft]
+  );
+
+  const selectLoadoutIndex = useCallback(
+    (idx: number) => {
+      setLoadoutIdx(idx);
+      setWeaponIdx(0);
+      if (currentAircraft) {
+        updateUserProfile((prev) => ({
+          ...prev,
+          lastLoadoutByAircraft: {
+            ...(prev.lastLoadoutByAircraft ?? {}),
+            [currentAircraft.id]: idx,
+          },
+        }));
+      }
+    },
+    [currentAircraft, updateUserProfile]
+  );
+
+  // Telemetry auto-detection + auto-overlay spawn lifecycle + audio chimes
+  const handleTelemetryUpdate = useCallback(
+    (next: TelemetryState) => {
+      setTelemetry(next);
+
+      if (next.inMatch && next.rawType && !next.manualOverride) {
+        const matched = matchTelemetryAircraftId(next.rawType, allAircraft);
+        if (matched && matched.id !== lastMatchedTelemetryType.current) {
+          lastMatchedTelemetryType.current = matched.id;
+          const rememberedIdx = userProfile.lastLoadoutByAircraft?.[matched.id] ?? 0;
+          const clampedIdx =
+            matched.loadouts.length > 0
+              ? Math.min(rememberedIdx, matched.loadouts.length - 1)
+              : 0;
+          setSelectedAircraftId(matched.id);
+          setLoadoutIdx(clampedIdx);
+          setWeaponIdx(0);
+          setArmoryCategory('All');
+          setArmoryWeaponIdx(0);
+          pushToast(`TELEMETRY LOCK // ${matched.name}`, 'cyan');
+          if (userProfile.audioCuesEnabled) {
+            playTelemetryLockChime();
+          }
+        }
+      } else if (!next.inMatch) {
+        lastMatchedTelemetryType.current = null;
+      }
+
+      if (!prevBingoFuel.current && next.bingoFuel && userProfile.audioCuesEnabled) {
+        playBingoFuelAlert();
+      }
+      prevBingoFuel.current = next.bingoFuel;
+
+      // Auto-switch to Overlay on spawn, and return to Hangar on match end
+      if (userProfile.autoOverlayOnSpawn && !next.manualOverride) {
+        if (!prevInMatch.current && next.inMatch && !overlayState.overlayMode) {
+          autoEnteredOverlay.current = true;
+          void applyOverlayMode(true, userProfile.overlayPreset, true);
+        } else if (prevInMatch.current && !next.inMatch && autoEnteredOverlay.current) {
+          autoEnteredOverlay.current = false;
+          if (overlayState.overlayMode) {
+            void applyOverlayMode(false, userProfile.overlayPreset, true);
+          }
+        }
+      }
+      prevInMatch.current = next.inMatch;
+    },
+    [
+      allAircraft,
+      userProfile.autoOverlayOnSpawn,
+      userProfile.overlayPreset,
+      userProfile.lastLoadoutByAircraft,
+      userProfile.audioCuesEnabled,
+      overlayState.overlayMode,
+      applyOverlayMode,
+      pushToast,
+    ]
+  );
+
+  const toggleOverlayMode = useCallback(async () => {
+    autoEnteredOverlay.current = false;
+    await applyOverlayMode(!overlayState.overlayMode);
+  }, [applyOverlayMode, overlayState.overlayMode]);
+
+  const changeOverlayPreset = useCallback(
+    async (preset: OverlayPreset) => {
+      updateUserProfile((prev) => ({ ...prev, overlayPreset: preset }));
+      if (overlayState.overlayMode) {
+        await applyOverlayMode(true, preset, false);
+      } else {
+        setOverlayState((prev) => ({ ...prev, overlayPreset: preset }));
+      }
+    },
+    [updateUserProfile, overlayState.overlayMode, applyOverlayMode]
+  );
+
+  const snapOverlay = useCallback(
+    async (corner: OverlayCorner) => {
+      if (isTauriRuntime()) {
+        const updated = await bridgeSnapOverlayCorner(corner);
+        if (updated) {
+          setOverlayState(updated);
+          if (updated.overlayPos) {
+            const pos = updated.overlayPos;
+            updateUserProfile((prev) => ({ ...prev, overlayPos: pos }));
+          }
+        }
+      }
+      pushToast(`HUD SNAPPED // ${corner.toUpperCase()}`, 'cyan');
+    },
+    [updateUserProfile, pushToast]
+  );
+
+  const toggleClickThrough = useCallback(async () => {
+    const next = !overlayState.clickThrough;
+    if (isTauriRuntime()) {
+      const updated = await bridgeSetClickThrough(next);
+      if (updated) setOverlayState(updated);
+    } else {
+      setOverlayState((prev) => ({ ...prev, clickThrough: next }));
+    }
+    pushToast(next ? 'CLICK-THROUGH LOCKED (Ctrl+Shift+C to unlock)' : 'HUD INTERACTIVE', 'amber');
+  }, [overlayState.clickThrough, pushToast]);
+
+  const toggleManualOverride = useCallback(async () => {
+    const nextManual = !telemetry.manualOverride;
+    if (isTauriRuntime()) {
+      const updated = await bridgeSetTelemetryConfig({
+        pollingEnabled: telemetry.pollingEnabled,
+        manualOverride: nextManual,
+        pollIntervalMs: telemetry.pollIntervalMs,
+        telemetryHost: userProfile.telemetryHost,
+      });
+      if (updated) setTelemetry(updated);
+    } else {
+      setTelemetry((prev) => ({ ...prev, manualOverride: nextManual }));
+    }
+    pushToast(
+      nextManual ? 'MANUAL OVERRIDE LOCKED (Hangar Browse)' : 'AUTO-DETECT ARMED (8111)',
+      nextManual ? 'amber' : 'cyan'
+    );
+  }, [telemetry, userProfile.telemetryHost, pushToast]);
+
+  const setMockSpawn = useCallback(
+    async (mockEnabled: boolean, mockAircraftId: string | null, mockBingo?: boolean) => {
+      const nextBingo = mockBingo ?? telemetry.mockBingo;
+      if (isTauriRuntime()) {
+        // Rust emits `telemetry-update`, which calls handleTelemetryUpdate once.
+        await bridgeSetMockTelemetry({
+          mockEnabled,
+          mockAircraftId,
+          mockBingo: nextBingo,
+        });
+      } else {
+        const hasMockAc = mockEnabled && Boolean(mockAircraftId);
+        const pct = nextBingo ? 14 : 78;
+        const synthetic: TelemetryState = {
+          ...telemetry,
+          mockEnabled,
+          mockAircraftId,
+          mockBingo: nextBingo,
+          connected: mockEnabled,
+          inMatch: hasMockAc,
+          rawType: hasMockAc ? mockAircraftId : null,
+          army: hasMockAc ? 'air' : null,
+          mach: hasMockAc ? 0.94 : null,
+          speedIas: hasMockAc ? 985 : null,
+          altitude: hasMockAc ? 4250 : null,
+          fuelKg: hasMockAc ? 3000 * (pct / 100) : null,
+          fuelMaxKg: hasMockAc ? 3000 : null,
+          fuelPct: hasMockAc ? pct : null,
+          bingoFuel: hasMockAc && nextBingo,
+          lastUpdatedMs: Date.now(),
+        };
+        handleTelemetryUpdate(synthetic);
+      }
+    },
+    [telemetry, handleTelemetryUpdate]
+  );
+
+  // Latest state ref so Tauri event listeners register cleanly once on mount (zero leaks/double-fire)
+  const latestRef = useRef({
+    handleTelemetryUpdate,
+    currentAircraft,
+    currentLoadout,
+    viewMode,
+    overlayMode: overlayState.overlayMode,
+    filteredArmoryLength: filteredArmory.length,
+    toggleOverlayMode,
+    selectLoadoutIndex,
+    updateUserProfile,
+  });
+  latestRef.current = {
+    handleTelemetryUpdate,
+    currentAircraft,
+    currentLoadout,
+    viewMode,
+    overlayMode: overlayState.overlayMode,
+    filteredArmoryLength: filteredArmory.length,
+    toggleOverlayMode,
+    selectLoadoutIndex,
+    updateUserProfile,
+  };
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let cancelled = false;
+    const unsubs: Array<() => void> = [];
+
+    const register = (promise: Promise<() => void>) => {
+      promise.then((unsub) => {
+        if (cancelled) unsub();
+        else unsubs.push(unsub);
+      });
+    };
+
+    register(subscribeTelemetry((t) => latestRef.current.handleTelemetryUpdate(t)));
+    register(subscribeOverlayState((o) => setOverlayState(o)));
+    register(
+      subscribeOverlayPosMoved((pos) => {
+        if (posSaveTimer.current !== null) window.clearTimeout(posSaveTimer.current);
+        posSaveTimer.current = window.setTimeout(() => {
+          latestRef.current.updateUserProfile((prev) => ({
+            ...prev,
+            overlayPos: [pos.x, pos.y],
+          }));
+        }, 400);
+      })
+    );
+    register(
+      subscribeGlobalShortcutActions((action) => {
+        const s = latestRef.current;
+        if (action.startsWith('loadout-')) {
+          const idx = parseInt(action.replace('loadout-', ''), 10) - 1;
+          if (s.currentAircraft && idx >= 0 && idx < s.currentAircraft.loadouts.length) {
+            if (!s.overlayMode) setViewMode('loadouts');
+            s.selectLoadoutIndex(idx);
+          }
+        } else if (action === 'weapon-prev' || action === 'weapon-next') {
+          const dir = action === 'weapon-next' ? 1 : -1;
+          if ((s.viewMode === 'loadouts' || s.overlayMode) && s.currentLoadout && s.currentLoadout.weapons.length > 1) {
+            const len = s.currentLoadout.weapons.length;
+            setWeaponIdx((i) => (i + dir + len) % len);
+          } else if (s.viewMode === 'armory' && !s.overlayMode && s.filteredArmoryLength > 1) {
+            const len = s.filteredArmoryLength;
+            setArmoryWeaponIdx((i) => (i + dir + len) % len);
+          }
+        } else if (action === 'toggle-overlay') {
+          void s.toggleOverlayMode();
+        }
+      })
+    );
+
+    return () => {
+      cancelled = true;
+      if (posSaveTimer.current !== null) window.clearTimeout(posSaveTimer.current);
+      for (const u of unsubs) u();
+    };
+  }, []);
+
+  const toggleFavorite = useCallback(
+    (id: string) => {
+      updateUserProfile((prev) => {
+        const exists = prev.favorites.includes(id);
+        return {
+          ...prev,
+          favorites: exists ? prev.favorites.filter((x) => x !== id) : [...prev.favorites, id],
+        };
+      });
+    },
+    [updateUserProfile]
+  );
+
+  const saveCustomAircraft = useCallback(
+    (profile: AircraftProfile) => {
+      updateUserProfile((prev) => {
+        const isBase = (rawAircraftJson as AircraftRaw[]).some((a) => a.id === profile.id);
+        if (isBase) {
+          return {
+            ...prev,
+            customAircrafts: { ...prev.customAircrafts, [profile.id]: profile },
+          };
+        }
+        const existsExtra = prev.extraAircrafts.some((a) => a.id === profile.id);
+        return {
+          ...prev,
+          extraAircrafts: existsExtra
+            ? prev.extraAircrafts.map((a) => (a.id === profile.id ? profile : a))
+            : [...prev.extraAircrafts, profile],
+        };
+      });
+    },
+    [updateUserProfile]
+  );
+
+  const addWeaponToActiveLoadout = useCallback(
+    (weapon: Weapon) => {
+      if (!currentAircraft || !currentAircraft.loadouts.length) return;
+      const targetLoIdx = Math.min(loadoutIdx, currentAircraft.loadouts.length - 1);
+      const copy: AircraftProfile = JSON.parse(JSON.stringify(currentAircraft));
+      const lo = copy.loadouts[targetLoIdx];
+      if (lo.weapons.some((w) => w.id === weapon.id)) {
+        pushToast(`${weapon.name} already in Card 0${targetLoIdx + 1}`, 'amber');
+        return;
+      }
+      lo.weapons.push(JSON.parse(JSON.stringify(weapon)));
+      if (!lo.pylons.includes(weapon.name)) {
+        lo.pylons.push(weapon.name);
+      }
+      copy.isCustom = true;
+      saveCustomAircraft(copy);
+      pushToast(`Added ${weapon.name} to Card 0${targetLoIdx + 1}`, 'cyan');
+    },
+    [currentAircraft, loadoutIdx, saveCustomAircraft, pushToast]
+  );
+
+  const deleteAircraftProfile = useCallback(
+    (id: string) => {
+      updateUserProfile((prev) => ({
+        ...prev,
+        deletedAircraftIds: prev.deletedAircraftIds.includes(id)
+          ? prev.deletedAircraftIds
+          : [...prev.deletedAircraftIds, id],
+        extraAircrafts: prev.extraAircrafts.filter((a) => a.id !== id),
+      }));
+    },
+    [updateUserProfile]
+  );
+
+  const updateShortcuts = useCallback(
+    async (bindings: ShortcutBindings) => {
+      if (isTauriRuntime()) {
+        await registerGlobalShortcuts(bindings);
+      }
+      updateUserProfile((prev) => ({ ...prev, shortcuts: bindings }));
+      pushToast('Global shortcuts updated', 'cyan');
+    },
+    [updateUserProfile, pushToast]
+  );
+
+  const updateRigAndTelemetrySettings = useCallback(
+    async (patch: {
+      rigPreset: RigPresetId;
+      slotOverrides: Partial<Record<SemanticSlotId, string>>;
+      telemetryHost: string;
+      autoOverlayOnSpawn: boolean;
+      showFlightStrip: boolean;
+      audioCuesEnabled: boolean;
+    }) => {
+      updateUserProfile((prev) => ({
+        ...prev,
+        ...patch,
+      }));
+      if (isTauriRuntime()) {
+        const updated = await bridgeSetTelemetryConfig({
+          pollingEnabled: telemetry.pollingEnabled,
+          manualOverride: telemetry.manualOverride,
+          pollIntervalMs: telemetry.pollIntervalMs,
+          telemetryHost: patch.telemetryHost,
+        });
+        if (updated) setTelemetry(updated);
+      } else {
+        setTelemetry((prev) => ({ ...prev, telemetryHost: patch.telemetryHost }));
+      }
+      pushToast('Rig & Telemetry settings saved', 'cyan');
+    },
+    [updateUserProfile, telemetry, pushToast]
+  );
+
+  const selectQuickRigPreset = useCallback(
+    (rigPreset: RigPresetId) => {
+      updateUserProfile((prev) => ({
+        ...prev,
+        rigPreset,
+        slotOverrides: {},
+        onboardingDismissed: true,
+      }));
+      pushToast('Hardware Rig preset applied', 'cyan');
+    },
+    [updateUserProfile, pushToast]
+  );
+
+  const dismissOnboarding = useCallback(() => {
+    updateUserProfile((prev) => ({ ...prev, onboardingDismissed: true }));
+  }, [updateUserProfile]);
+
+  const setOverlayOpacity = useCallback(
+    (opacity: number) => {
+      updateUserProfile((prev) => ({
+        ...prev,
+        overlayOpacity: Math.min(0.98, Math.max(0.45, opacity)),
+      }));
+    },
+    [updateUserProfile]
+  );
+
+  const importProfileJson = useCallback(
+    (rawJson: string) => {
+      const parsed = JSON.parse(rawJson) as Partial<UserProfile>;
+      if (!parsed || typeof parsed !== 'object') {
+        throw new Error('Invalid profile JSON');
+      }
+      const next: UserProfile = {
+        ...defaultUserProfile(),
+        ...parsed,
+        shortcuts: { ...DEFAULT_SHORTCUTS, ...(parsed.shortcuts ?? {}) },
+        slotOverrides: parsed.slotOverrides ?? {},
+        lastLoadoutByAircraft: parsed.lastLoadoutByAircraft ?? {},
+      };
+      setUserProfile(next);
+      void persistProfile(next);
+      if (isTauriRuntime()) {
+        void registerGlobalShortcuts(next.shortcuts).catch(() => {});
+      }
+      pushToast('Profile JSON imported & saved to disk', 'cyan');
+    },
+    [persistProfile, pushToast]
+  );
+
+  const resetProfileToDefaults = useCallback(() => {
+    const fresh = defaultUserProfile();
+    setUserProfile(fresh);
+    void persistProfile(fresh);
+    if (isTauriRuntime()) {
+      void registerGlobalShortcuts(fresh.shortcuts).catch(() => {});
+    }
+    pushToast('Reset overrides to TAC-DECK defaults', 'amber');
+  }, [persistProfile, pushToast]);
+
+  return {
+    allAircraft,
+    filteredAircraft,
+    currentAircraft,
+    currentLoadout,
+    filteredArmory,
+    activeWeapon,
+    userProfile,
+    favoritesSet,
+    profilePath,
+    telemetry,
+    overlayState,
+    toasts,
+    loadoutIdx,
+    setLoadoutIdx: selectLoadoutIndex,
+    weaponIdx,
+    setWeaponIdx,
+    viewMode,
+    setViewMode,
+    armoryCategory,
+    setArmoryCategory,
+    armoryWeaponIdx,
+    setArmoryWeaponIdx,
+    nationFilter,
+    setNationFilter,
+    rankFilter,
+    setRankFilter,
+    eraFilter,
+    setEraFilter,
+    roleFilter,
+    setRoleFilter,
+    favoritesOnly,
+    setFavoritesOnly,
+    searchQuery,
+    setSearchQuery,
+    selectAircraft,
+    toggleOverlayMode,
+    changeOverlayPreset,
+    snapOverlay,
+    toggleClickThrough,
+    toggleManualOverride,
+    setMockSpawn,
+    toggleFavorite,
+    saveCustomAircraft,
+    addWeaponToActiveLoadout,
+    deleteAircraftProfile,
+    updateShortcuts,
+    updateRigAndTelemetrySettings,
+    selectQuickRigPreset,
+    dismissOnboarding,
+    setOverlayOpacity,
+    importProfileJson,
+    resetProfileToDefaults,
+    pushToast,
+  };
+}
