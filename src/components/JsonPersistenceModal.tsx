@@ -90,7 +90,7 @@ export const JsonPersistenceModal: React.FC<JsonPersistenceModalProps> = ({
             rows={14}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            className="w-full bg-slatebg border border-borderhud rounded-lg p-3 text-xs font-mono text-cyanHud/90 focus:outline-none focus:border-cyanHud"
+            className="w-full bg-slatebg border border-borderhud rounded-lg p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyanHud"
           />
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-2">

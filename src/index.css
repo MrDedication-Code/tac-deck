@@ -3,22 +3,18 @@
 @tailwind utilities;
 
 :root {
-  --bg: #0a0f16;
-  --panel: #101722;
-  --border: #1d2c3e;
-  --cyan: #00e5ff;
-  --amber: #ffb300;
-  --crimson: #ff3d57;
+  --bg: #0d0f12;
+  --panel: #14171c;
+  --border: #262c36;
+  --cyan: #38bdf8;
+  --amber: #e5a93c;
+  --crimson: #f06060;
 }
 
 html,
 body {
   background-color: var(--bg);
-  color: #e2e8f0;
-  background-image:
-    linear-gradient(to right, rgba(29, 44, 62, 0.22) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(29, 44, 62, 0.22) 1px, transparent 1px);
-  background-size: 28px 28px;
+  color: #e5e7eb;
   overflow-x: hidden;
 }
 
@@ -34,93 +30,87 @@ body.overlay-mode {
 }
 
 .hud-panel {
-  background: linear-gradient(180deg, rgba(16, 23, 34, 0.96) 0%, rgba(12, 18, 27, 0.98) 100%);
-  border: 1px solid #1d2c3e;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.48);
+  background: #14171c;
+  border: 1px solid #262c36;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
 body.overlay-mode .hud-panel {
-  background: linear-gradient(
-    180deg,
-    rgba(13, 19, 28, var(--overlay-alpha, 0.86)) 0%,
-    rgba(9, 14, 21, var(--overlay-alpha, 0.9)) 100%
-  );
-  backdrop-filter: blur(8px);
+  background: rgba(16, 19, 24, var(--overlay-alpha, 0.88));
+  border-color: rgba(54, 63, 77, 0.78);
+  backdrop-filter: blur(12px);
 }
 
 .hud-glow-cyan {
-  box-shadow: 0 0 14px rgba(0, 229, 255, 0.32), inset 0 0 8px rgba(0, 229, 255, 0.16);
-  border-color: #00e5ff !important;
-  color: #00e5ff !important;
-  background-color: rgba(0, 229, 255, 0.14) !important;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.58) !important;
+  color: #7dd3fc !important;
+  background-color: rgba(56, 189, 248, 0.12) !important;
 }
 
 .hud-glow-amber {
-  box-shadow: 0 0 14px rgba(255, 179, 0, 0.32), inset 0 0 8px rgba(255, 179, 0, 0.16);
-  border-color: #ffb300 !important;
-  color: #ffb300 !important;
-  background-color: rgba(255, 179, 0, 0.14) !important;
+  box-shadow: 0 0 0 1px rgba(229, 169, 60, 0.18);
+  border-color: rgba(229, 169, 60, 0.58) !important;
+  color: #f3ca74 !important;
+  background-color: rgba(229, 169, 60, 0.12) !important;
 }
 
 .hud-glow-crimson {
-  box-shadow: 0 0 14px rgba(255, 61, 87, 0.38), inset 0 0 8px rgba(255, 61, 87, 0.18);
-  border-color: #ff3d57 !important;
-  color: #ff3d57 !important;
-  background-color: rgba(255, 61, 87, 0.16) !important;
+  box-shadow: 0 0 0 1px rgba(240, 96, 96, 0.2);
+  border-color: rgba(240, 96, 96, 0.6) !important;
+  color: #fca5a5 !important;
+  background-color: rgba(240, 96, 96, 0.13) !important;
 }
 
 /* SVG Mouse Regions */
 .mouse-region {
-  fill: #141d2a;
-  stroke: #293c52;
+  fill: #171b22;
+  stroke: #2c3440;
   stroke-width: 1.5;
-  transition: all 0.18s ease;
+  transition: all 0.16s ease;
 }
 .mouse-region.active-target {
-  fill: rgba(0, 229, 255, 0.26);
-  stroke: #00e5ff;
-  stroke-width: 2.2;
-  filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.75));
+  fill: rgba(56, 189, 248, 0.22);
+  stroke: #38bdf8;
+  stroke-width: 1.8;
 }
 .mouse-region.active-weapon {
-  fill: rgba(255, 179, 0, 0.26);
-  stroke: #ffb300;
-  stroke-width: 2.2;
-  filter: drop-shadow(0 0 6px rgba(255, 179, 0, 0.75));
+  fill: rgba(229, 169, 60, 0.22);
+  stroke: #e5a93c;
+  stroke-width: 1.8;
 }
 .mouse-region.active-fire {
-  fill: rgba(255, 61, 87, 0.3);
-  stroke: #ff3d57;
-  stroke-width: 2.2;
-  filter: drop-shadow(0 0 6px rgba(255, 61, 87, 0.8));
+  fill: rgba(240, 96, 96, 0.24);
+  stroke: #f06060;
+  stroke-width: 1.8;
 }
 
 /* Keyboard Keycap Base */
 .keycap {
-  background: #121a26;
-  border: 1px solid #243549;
+  background: #171b22;
+  border: 1px solid #29303b;
   border-bottom-width: 3px;
-  color: #64748b;
-  transition: all 0.16s ease;
+  color: #8490a0;
+  transition: all 0.14s ease;
   user-select: none;
 }
 .keycap.active-target {
-  background: rgba(0, 229, 255, 0.16);
-  border-color: #00e5ff;
-  color: #e0fbff;
-  box-shadow: 0 0 12px rgba(0, 229, 255, 0.45), inset 0 0 6px rgba(0, 229, 255, 0.2);
+  background: rgba(56, 189, 248, 0.14);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.22);
 }
 .keycap.active-weapon {
-  background: rgba(255, 179, 0, 0.16);
-  border-color: #ffb300;
-  color: #fff3d1;
-  box-shadow: 0 0 12px rgba(255, 179, 0, 0.45), inset 0 0 6px rgba(255, 179, 0, 0.2);
+  background: rgba(229, 169, 60, 0.14);
+  border-color: #e5a93c;
+  color: #fef3c7;
+  box-shadow: 0 0 0 1px rgba(229, 169, 60, 0.22);
 }
 .keycap.active-fire {
-  background: rgba(255, 61, 87, 0.18);
-  border-color: #ff3d57;
-  color: #ffe0e6;
-  box-shadow: 0 0 12px rgba(255, 61, 87, 0.5), inset 0 0 6px rgba(255, 61, 87, 0.22);
+  background: rgba(240, 96, 96, 0.16);
+  border-color: #f06060;
+  color: #fee2e2;
+  box-shadow: 0 0 0 1px rgba(240, 96, 96, 0.25);
 }
 
 /* Custom Scrollbar */
@@ -129,12 +119,12 @@ body.overlay-mode .hud-panel {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0a0f16;
+  background: #0d0f12;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1d2c3e;
+  background: #262c36;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2d445c;
+  background: #37404f;
 }

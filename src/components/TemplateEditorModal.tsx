@@ -147,7 +147,7 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
       <div className="hud-panel rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden border border-cyanHud/40">
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-borderhud bg-panel2">
           <div className="flex items-center gap-2.5">
-            <span className="w-2 h-2 rounded-full bg-amberHud shadow-[0_0_8px_#ffb300]" />
+            <span className="w-2 h-2 rounded-full bg-amberHud" />
             <h3 className="font-display font-bold text-lg text-white tracking-wide">
               REUSABLE AIRCRAFT & LOADOUT TEMPLATE EDITOR
             </h3>

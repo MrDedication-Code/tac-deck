@@ -125,9 +125,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = React.memo(({
           <div data-tauri-drag-region className="flex items-center gap-1.5 min-w-0">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
-                telemetry.inMatch
-                  ? 'bg-cyanHud shadow-[0_0_8px_#00e5ff]'
-                  : 'bg-amberHud shadow-[0_0_6px_#ffb300]'
+                telemetry.inMatch ? 'bg-cyanHud' : 'bg-amberHud'
               }`}
             />
             <span
@@ -252,7 +250,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = React.memo(({
       <div className="max-w-[1640px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
         {/* Brand Header */}
         <div className="flex items-center gap-2.5">
-          <div className="w-2.5 h-2.5 rounded-full bg-cyanHud shadow-[0_0_10px_#00e5ff]" />
+          <div className="w-2.5 h-2.5 rounded-full bg-cyanHud" />
           <span className="font-display font-bold tracking-wider text-sm sm:text-base text-white">
             TAC-DECK{' '}
             <span className="text-cyanHud/80 text-xs font-mono font-normal hidden xl:inline">

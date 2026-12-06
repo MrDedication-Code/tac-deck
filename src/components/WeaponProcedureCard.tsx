@@ -130,7 +130,7 @@ export const WeaponProcedureCard: React.FC<WeaponProcedureCardProps> = React.mem
                 compact ? 'gap-2 p-1.5' : 'gap-3 p-2.5'
               } ${
                 matchedKey
-                  ? 'bg-cyanHud/15 border-cyanHud shadow-[0_0_12px_rgba(0,229,255,0.28)]'
+                  ? 'bg-cyanHud/10 border-cyanHud/60 ring-1 ring-cyanHud/20'
                   : 'bg-slatebg/70 border-borderhud/70 hover:border-cyanHud/50'
               }`}
             >

@@ -152,15 +152,15 @@ export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = React.memo(
           }`}
         >
           <span className="flex items-center gap-1 text-cyanHud">
-            <span className="w-2 h-2 rounded-sm bg-cyanHud shadow-[0_0_6px_#00e5ff]" />
+            <span className="w-2 h-2 rounded-sm bg-cyanHud" />
             Target/Radar
           </span>
           <span className="flex items-center gap-1 text-amberHud">
-            <span className="w-2 h-2 rounded-sm bg-amberHud shadow-[0_0_6px_#ffb300]" />
+            <span className="w-2 h-2 rounded-sm bg-amberHud" />
             Weapon/Mode
           </span>
           <span className="flex items-center gap-1 text-crimsonHud">
-            <span className="w-2 h-2 rounded-sm bg-crimsonHud shadow-[0_0_6px_#ff3d57]" />
+            <span className="w-2 h-2 rounded-sm bg-crimsonHud" />
             Lock/Fire
           </span>
         </div>
@@ -186,17 +186,17 @@ export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = React.memo(
             className={`w-full h-auto select-none ${compact ? 'max-w-[110px]' : 'max-w-[200px]'}`}
             aria-label="Tactical Mouse Keybind Diagram"
           >
-            <path d="M110 2 L110 24" stroke="#243549" strokeWidth="4" strokeLinecap="round" />
+            <path d="M110 2 L110 24" stroke="#2b323d" strokeWidth="4" strokeLinecap="round" />
             <path
               d="M62 42 C62 24, 158 24, 158 42 L166 135 C170 198, 160 266, 110 270 C62 266, 52 205, 56 142 L40 162 C32 170, 32 195, 44 210 L56 220"
-              fill="#0c121b"
-              stroke="#1d2c3e"
+              fill="#101318"
+              stroke="#272e39"
               strokeWidth="2"
             />
             <path
               d="M56 138 L36 160 C29 169, 30 194, 42 208 L58 220 L58 145 Z"
-              fill="#101824"
-              stroke="#1d2c3e"
+              fill="#14181f"
+              stroke="#272e39"
               strokeWidth="1.5"
             />
 
@@ -256,8 +256,8 @@ export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = React.memo(
               width="8"
               height="10"
               rx="2"
-              fill="#182230"
-              stroke="#263649"
+              fill="#1a1f28"
+              stroke="#2c3440"
               strokeWidth="1"
             />
             <rect
@@ -266,8 +266,8 @@ export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = React.memo(
               width="8"
               height="10"
               rx="2"
-              fill="#182230"
-              stroke="#263649"
+              fill="#1a1f28"
+              stroke="#2c3440"
               strokeWidth="1"
             />
 
@@ -285,7 +285,7 @@ export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = React.memo(
             >
               M5
             </text>
-            <line x1="38" y1="115" x2="50" y2="115" stroke="#2a3d52" strokeWidth="1" />
+            <line x1="38" y1="115" x2="50" y2="115" stroke="#343d4b" strokeWidth="1" />
 
             {/* M4 Back Thumb */}
             <path
@@ -301,7 +301,7 @@ export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = React.memo(
             >
               M4
             </text>
-            <line x1="38" y1="155" x2="50" y2="155" stroke="#2a3d52" strokeWidth="1" />
+            <line x1="38" y1="155" x2="50" y2="155" stroke="#343d4b" strokeWidth="1" />
 
             {/* Optional 6th Thumb Paddle */}
             {rig.hasMousePaddle && (
@@ -319,17 +319,17 @@ export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = React.memo(
                 >
                   PDL
                 </text>
-                <line x1="31" y1="80" x2="40" y2="80" stroke="#2a3d52" strokeWidth="1" />
+                <line x1="31" y1="80" x2="40" y2="80" stroke="#343d4b" strokeWidth="1" />
               </>
             )}
 
-            <path d="M62 122 Q110 132 158 122" fill="none" stroke="#1d2c3e" strokeWidth="1.5" />
+            <path d="M62 122 Q110 132 158 122" fill="none" stroke="#272e39" strokeWidth="1.5" />
             <circle
               cx="110"
               cy="208"
               r="14"
               fill="none"
-              stroke="#1d2c3e"
+              stroke="#272e39"
               strokeWidth="1.2"
               strokeDasharray="3 3"
             />
@@ -494,7 +494,7 @@ export const HardwareVisualizer: React.FC<HardwareVisualizerProps> = React.memo(
 
               {!hasRadar && (
                 <div className="absolute inset-0 sm:left-1.5 flex items-center justify-center p-1 bg-slatebg/70 backdrop-blur-[1px] rounded-lg">
-                  <div className="w-full text-center px-1.5 py-2 rounded-lg bg-amberHud/15 border border-amberHud/70 shadow-[0_0_12px_rgba(255,179,0,0.22)]">
+                  <div className="w-full text-center px-1.5 py-2 rounded-lg bg-panel/95 border border-amberHud/45 shadow-sm">
                     <div className="text-[9px] font-mono font-bold text-amberHud tracking-wider leading-tight">
                       NO RADAR
                     </div>
